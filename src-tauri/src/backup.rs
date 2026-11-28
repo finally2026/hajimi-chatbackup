@@ -281,6 +281,35 @@ pub fn run_incremental_snapshot(
     let manifest_path = snap_dir.join(format!("{}.json", snapshot_id));
     fs::write(manifest_path, serde_json::to_string_pretty(&manifest)?)?;
 
+    // Also write a human-readable engineering index + latest session Markdown files into <vault_root>/readable/
+    // so opening the backup directory in Explorer immediately shows readable records!
+    let readable_dir = vault_root.join("readable");
+    if fs::create_dir_all(&readable_dir).is_ok() {
+        let sessions = crate::sessions::list_all_sessions(30);
+        let mut index_md = format!(
+            "# Hajimi Vault 离线工程备份索引\n\n- **最新快照**: `{}`\n- **备份时间**: {}\n- **保护文件数**: {}\n- **数据源**: {}\n\n## 最近会话记录（前 30 条）\n\n| 工具 | 会话标题 | 更新时间 | 大小 |\n| :--- | :--- | :--- | :--- |\n",
+            snapshot_id,
+            record.created_at,
+            record.file_count,
+            record.sources.join(", ")
+        );
+        for s in &sessions {
+            index_md.push_str(&format!(
+                "| {} | {} | {} | {:.2} MB |\n",
+                s.source_label,
+                s.title.replace('|', " "),
+                s.updated_at,
+                s.size_bytes as f64 / (1024.0 * 1024.0)
+            ));
+        }
+        let _ = fs::write(readable_dir.join("README_备份索引.md"), index_md);
+        // Export top 10 most recent sessions as standalone Markdown files
+        for s in sessions.into_iter().take(10) {
+            let detail = crate::sessions::read_session_detail(s);
+            let _ = crate::sessions::export_session_markdown(&detail, &readable_dir, cfg.redact_secrets);
+        }
+    }
+
     Ok(record)
 }
 

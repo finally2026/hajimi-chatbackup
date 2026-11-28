@@ -79,6 +79,16 @@ export async function apiRunBackupNow(passphrase?: string): Promise<SnapshotReco
   return invoke<SnapshotRecord>("run_backup_now", { passphrase: passphrase || null });
 }
 
+export async function apiSetVaultRootAndBackup(
+  vaultRoot: string,
+  passphrase?: string
+): Promise<[AppConfig, SnapshotRecord]> {
+  return invoke<[AppConfig, SnapshotRecord]>("set_vault_root_and_backup", {
+    vaultRoot,
+    passphrase: passphrase || null,
+  });
+}
+
 export async function apiGetSnapshots(): Promise<SnapshotRecord[]> {
   return invoke<SnapshotRecord[]>("get_snapshots");
 }

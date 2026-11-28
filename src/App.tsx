@@ -18,6 +18,7 @@ import {
   apiRestoreSnapshot,
   apiRunBackupNow,
   apiSaveConfig,
+  apiSetVaultRootAndBackup,
   apiSyncRemoteTargets,
   apiTestRemoteTarget,
   apiToggleRealtimeSync,
@@ -100,6 +101,7 @@ export default function App() {
 
   const [searchQ, setSearchQ] = useState("");
   const [toolFilter, setToolFilter] = useState("all");
+  const [vaultRootInput, setVaultRootInput] = useState("");
   const [customDirInput, setCustomDirInput] = useState("");
   const [customDirMode, setCustomDirMode] = useState("realtime");
   const [backingUp, setBackingUp] = useState(false);
@@ -145,6 +147,7 @@ export default function App() {
         apiGetUsageAnalytics(),
       ]);
       setConfig(cfg);
+      setVaultRootInput(cfg.vault_root);
       setDaemon(dmn);
       setAgents(ag);
       setSessions(sess);
@@ -421,11 +424,11 @@ export default function App() {
           </div>
           <div className="sf-row">
             <span>守护监听</span>
-            <span className="mono" style={{ color: daemon?.running ? "var(--green)" : "var(--text-muted)" }}>
+            <span className="mono" style={{ color: daemon?.running ? "var(--green)" : "var(--text-muted)", whiteSpace: "nowrap" }}>
               {daemon?.syncing_now
-                ? "正在同步..."
+                ? "同步中..."
                 : daemon?.pending_changes
-                ? `${daemon.pending_changes} 处变更待同步`
+                ? `${daemon.pending_changes} 处待同步`
                 : `${daemon?.watched_paths ?? 0} 个目录`}
             </span>
           </div>
@@ -835,8 +838,50 @@ export default function App() {
           <>
             <div className="page-header">
               <div>
-                <div className="page-title">AI 工具数据源与自定义目录热备份</div>
-                <div className="page-desc">实时探测本机 12 类主流 AI 工具路径，并支持添加任意本地目录免锁热备</div>
+                <div className="page-title">AI 工具数据源与热备份目录配置</div>
+                <div className="page-desc">先设置「热备份存放目标目录」（备份文件写到这里），再勾选需要备份的 AI 工具与额外源目录</div>
+              </div>
+            </div>
+
+            {/* Primary Backup Destination Card */}
+            <div className="card" style={{ borderColor: "var(--accent)" }}>
+              <div className="card-header">
+                <div>
+                  <div className="card-title">热备份存放目标目录（所有快照、去重块与可读 Markdown 将写入此目录）</div>
+                  <div className="card-sub">
+                    建议设置为非系统盘或移动硬盘路径（如 <span className="mono">I:\hotbackup2026</span>），防止系统盘损坏丢失记录
+                  </div>
+                </div>
+                <span className="badge badge-info">备份输出位置</span>
+              </div>
+              <div style={{ display: "flex", gap: 8 }}>
+                <input
+                  className="input mono"
+                  style={{ flex: 1 }}
+                  placeholder="输入备份存放目录，例如：I:\hotbackup2026"
+                  value={vaultRootInput}
+                  onChange={(e) => setVaultRootInput(e.target.value)}
+                />
+                <button
+                  className="btn btn-accent"
+                  disabled={backingUp}
+                  onClick={async () => {
+                    if (!vaultRootInput.trim()) return notify("请输入有效的备份存放目录");
+                    setBackingUp(true);
+                    try {
+                      const [cfg, rec] = await apiSetVaultRootAndBackup(vaultRootInput.trim(), passphrase || undefined);
+                      setConfig(cfg);
+                      setSnapshots((prev) => [rec, ...prev]);
+                      notify(`已写入 ${cfg.vault_root}：${rec.file_count} 个文件 + 可读 Markdown 索引！`);
+                    } catch (e) {
+                      notify("设置并备份失败: " + String(e));
+                    } finally {
+                      setBackingUp(false);
+                    }
+                  }}
+                >
+                  {backingUp ? "正在写入备份..." : "设为存放目录并立即备份"}
+                </button>
               </div>
             </div>
 
@@ -856,26 +901,44 @@ export default function App() {
             </div>
 
             <div className="card">
-              <div className="card-header"><div><div className="card-title">自定义指定目录热备份</div><div className="card-sub">支持任意本机目录，自动嗅探 SQLite WAL 热备与普通文件共享读</div></div></div>
+              <div className="card-header"><div><div className="card-title">额外需要备份的自定义源目录（从这里读取文件并备份到上方目标目录）</div><div className="card-sub">例如私有 Agent 目录、项目 .dsh/ 或个人文档目录</div></div></div>
               <div style={{ display: "flex", gap: 8, marginBottom: 12 }}>
-                <input className="input mono" style={{ flex: 1 }} placeholder="输入任意本地目录，如 D:\finally2026\hajimi-chatbackup\docs" value={customDirInput} onChange={(e) => setCustomDirInput(e.target.value)} />
+                <input className="input mono" style={{ flex: 1 }} placeholder="输入需要被备份的源目录，如 D:\finally2026\hajimi-chatbackup\docs" value={customDirInput} onChange={(e) => setCustomDirInput(e.target.value)} />
                 <select className="input" value={customDirMode} onChange={(e) => setCustomDirMode(e.target.value)}>
                   <option value="realtime">实时变更热备 (防抖30s)</option>
                   <option value="scheduled">仅跟随定时同步</option>
                   <option value="both">实时热备 + 定时双保险</option>
                 </select>
-                <button className="btn btn-primary" onClick={handleAddCustomDir}>添加热备目录</button>
+                <button className="btn btn-primary" onClick={handleAddCustomDir}>添加源目录</button>
               </div>
               <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
                 {(config?.custom_dirs ?? []).map((d) => (
                   <div key={d.id} className="row-card">
                     <div>
                       <div className="mono" style={{ fontWeight: 600 }}>{d.path}</div>
-                      <div style={{ fontSize: 11.5, color: "var(--text-muted)" }}>模式：{d.mode} · {d.exists ? `目录正常 (${formatBytes(d.size_bytes)})` : "目录不存在"}</div>
+                      <div style={{ fontSize: 11.5, color: "var(--text-muted)" }}>源目录 · 模式：{d.mode} · {d.exists ? `目录正常 (${formatBytes(d.size_bytes)})` : "目录不存在"}</div>
                     </div>
                     <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-                      <span className={`badge ${d.exists ? "badge-ok" : "badge-warn"}`}>{d.exists ? "热备中" : "路径失效"}</span>
-                      <button className="btn btn-secondary btn-sm" onClick={async () => { const c = await apiRemoveCustomDir(d.id); setConfig(c); notify("已移除自定义热备目录"); }}>移除</button>
+                      <button
+                        className="btn btn-secondary btn-sm"
+                        onClick={async () => {
+                          setVaultRootInput(d.path);
+                          setBackingUp(true);
+                          try {
+                            const [cfg, rec] = await apiSetVaultRootAndBackup(d.path, passphrase || undefined);
+                            setConfig(cfg);
+                            setSnapshots((prev) => [rec, ...prev]);
+                            notify(`已将 ${d.path} 设为热备存放目标并完成首次写入（${rec.file_count} 文件）`);
+                          } catch (e) {
+                            notify("切换失败: " + String(e));
+                          } finally {
+                            setBackingUp(false);
+                          }
+                        }}
+                      >
+                        改作备份存放目录
+                      </button>
+                      <button className="btn btn-secondary btn-sm" onClick={async () => { const c = await apiRemoveCustomDir(d.id); setConfig(c); notify("已移除源目录"); }}>移除</button>
                     </div>
                   </div>
                 ))}

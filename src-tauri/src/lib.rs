@@ -132,6 +132,26 @@ fn run_backup_now(passphrase: Option<String>) -> Result<SnapshotRecord, String> 
 }
 
 #[tauri::command]
+fn set_vault_root_and_backup(
+    vault_root: String,
+    passphrase: Option<String>,
+) -> Result<(AppConfig, SnapshotRecord), String> {
+    let mut cfg = config::load_config();
+    let trimmed = vault_root.trim().to_string();
+    if trimmed.is_empty() {
+        return Err("备份存放目录不能为空".into());
+    }
+    cfg.vault_root = trimmed.clone();
+    // If this path was previously added as a custom source dir, remove it to avoid self-recursion
+    cfg.custom_dirs
+        .retain(|d| !d.path.eq_ignore_ascii_case(&trimmed));
+    config::save_config(&cfg).map_err(|e| e.to_string())?;
+    let rec =
+        backup::run_incremental_snapshot(&cfg, passphrase.as_deref()).map_err(|e| e.to_string())?;
+    Ok((cfg, rec))
+}
+
+#[tauri::command]
 fn get_snapshots() -> Vec<SnapshotRecord> {
     let cfg = config::load_config();
     backup::list_snapshots(&cfg)
@@ -211,6 +231,7 @@ pub fn run() {
             get_session_detail,
             export_session_md,
             run_backup_now,
+            set_vault_root_and_backup,
             get_snapshots,
             verify_vault,
             restore_snapshot_to,
