@@ -3,6 +3,8 @@ node_modules/
 
 # Build outputs
 dist/
+release/
+*.exe
 src-tauri/target/
 
 # OS & Editor files
