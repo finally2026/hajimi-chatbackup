@@ -4,6 +4,7 @@ version = "1.0.0"
 description = "Universal AI Engineering Session Disaster Recovery & Usage Analytics Vault"
 authors = ["Hajimi Dev"]
 edition = "2021"
+default-run = "hajimi-chatbackup"
 
 [lib]
 name = "hajimi_chatbackup_lib"
