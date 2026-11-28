@@ -55,6 +55,10 @@ export async function apiGetDaemonStatus(): Promise<DaemonStatus> {
   return invoke<DaemonStatus>("get_daemon_status");
 }
 
+export async function apiToggleRealtimeSync(enabled: boolean): Promise<DaemonStatus> {
+  return invoke<DaemonStatus>("toggle_realtime_sync", { enabled });
+}
+
 export async function apiDiscoverAgents(): Promise<AgentSource[]> {
   return invoke<AgentSource[]>("discover_all_agents");
 }

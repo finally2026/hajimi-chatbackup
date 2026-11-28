@@ -78,12 +78,25 @@ pub struct AppConfig {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SyncActivityLog {
+    pub timestamp: String,
+    pub trigger: String, // "realtime" | "scheduled" | "manual"
+    pub detail: String,
+    pub snapshot_id: Option<String>,
+    pub success: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct DaemonStatus {
     pub running: bool,
+    pub realtime_enabled: bool,
+    pub syncing_now: bool,
     pub watched_paths: usize,
     pub pending_changes: usize,
+    pub last_changed_file: Option<String>,
     pub last_auto_sync: Option<String>,
     pub next_scheduled_sync: String,
+    pub recent_logs: Vec<SyncActivityLog>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

@@ -74,11 +74,27 @@ fn get_daemon_status(state: State<DaemonState>) -> DaemonStatus {
         .map(|s| s.clone())
         .unwrap_or(DaemonStatus {
             running: false,
+            realtime_enabled: false,
+            syncing_now: false,
             watched_paths: 0,
             pending_changes: 0,
+            last_changed_file: None,
             last_auto_sync: None,
             next_scheduled_sync: "--".into(),
+            recent_logs: vec![],
         })
+}
+
+#[tauri::command]
+fn toggle_realtime_sync(enabled: bool, state: State<DaemonState>) -> Result<DaemonStatus, String> {
+    let mut cfg = config::load_config();
+    cfg.schedule.realtime_enabled = enabled;
+    config::save_config(&cfg).map_err(|e| e.to_string())?;
+    if let Ok(mut st) = state.status.lock() {
+        st.realtime_enabled = enabled;
+        return Ok(st.clone());
+    }
+    Err("无法锁定守护进程状态".into())
 }
 
 #[tauri::command]
@@ -170,11 +186,12 @@ fn export_usage_csv_report() -> Result<String, String> {
 pub fn run() {
     let daemon_state = DaemonState::default();
     let status_arc = Arc::clone(&daemon_state.status);
+    let instant_arc = Arc::clone(&daemon_state.last_change_instant);
 
     tauri::Builder::default()
         .manage(daemon_state)
-        .setup(move |_app| {
-            start_background_daemon(status_arc);
+        .setup(move |app| {
+            start_background_daemon(app.handle().clone(), status_arc, instant_arc);
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -188,6 +205,7 @@ pub fn run() {
             sync_remote_targets,
             generate_recovery_key,
             get_daemon_status,
+            toggle_realtime_sync,
             discover_all_agents,
             list_sessions,
             get_session_detail,

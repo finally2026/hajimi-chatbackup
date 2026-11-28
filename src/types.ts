@@ -68,12 +68,24 @@ export interface AppConfig {
   monthly_sub_usd: number;
 }
 
+export interface SyncActivityLog {
+  timestamp: string;
+  trigger: string;
+  detail: string;
+  snapshot_id?: string | null;
+  success: boolean;
+}
+
 export interface DaemonStatus {
   running: boolean;
+  realtime_enabled: boolean;
+  syncing_now: boolean;
   watched_paths: number;
   pending_changes: number;
+  last_changed_file?: string | null;
   last_auto_sync?: string | null;
   next_scheduled_sync: string;
+  recent_logs: SyncActivityLog[];
 }
 
 export interface IntegrityReport {

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { listen } from "@tauri-apps/api/event";
 import {
   apiAddCustomDir,
   apiAddRemoteTarget,
@@ -19,6 +20,7 @@ import {
   apiSaveConfig,
   apiSyncRemoteTargets,
   apiTestRemoteTarget,
+  apiToggleRealtimeSync,
   apiVerifyVault,
   formatBytes,
   isTauri,
@@ -158,12 +160,34 @@ export default function App() {
 
   useEffect(() => {
     refreshAll();
+    let unlistenStatus: (() => void) | null = null;
+    let unlistenDone: (() => void) | null = null;
+
+    if (isTauri()) {
+      listen<DaemonStatus>("realtime-sync-status", (ev) => {
+        setDaemon(ev.payload);
+      }).then((fn) => {
+        unlistenStatus = fn;
+      });
+      listen<DaemonStatus>("realtime-sync-completed", (ev) => {
+        setDaemon(ev.payload);
+        notify("实时同步已完成，会话与快照已自动刷新");
+        refreshAll();
+      }).then((fn) => {
+        unlistenDone = fn;
+      });
+    }
+
     const timer = setInterval(() => {
       if (isTauri()) {
         apiGetDaemonStatus().then(setDaemon).catch(() => {});
       }
     }, 10000);
-    return () => clearInterval(timer);
+    return () => {
+      clearInterval(timer);
+      if (unlistenStatus) unlistenStatus();
+      if (unlistenDone) unlistenDone();
+    };
   }, []);
 
   useEffect(() => {
@@ -380,9 +404,29 @@ export default function App() {
 
         <div className="sidebar-footer">
           <div className="sf-row">
-            <span>守护进程</span>
+            <span style={{ display: "flex", alignItems: "center", gap: 6 }}>
+              {daemon?.realtime_enabled && <span className="live-dot" />}
+              实时同步
+            </span>
+            <button
+              className={`switch ${daemon?.realtime_enabled ? "on" : ""}`}
+              onClick={async () => {
+                if (!isTauri()) return;
+                const next = !(daemon?.realtime_enabled ?? true);
+                const st = await apiToggleRealtimeSync(next);
+                setDaemon(st);
+                notify(next ? "已开启文件变更实时自动同步" : "已暂停实时自动同步");
+              }}
+            />
+          </div>
+          <div className="sf-row">
+            <span>守护监听</span>
             <span className="mono" style={{ color: daemon?.running ? "var(--green)" : "var(--text-muted)" }}>
-              {daemon?.running ? `监听 ${daemon.watched_paths} 目录` : "待机"}
+              {daemon?.syncing_now
+                ? "正在同步..."
+                : daemon?.pending_changes
+                ? `${daemon.pending_changes} 处变更待同步`
+                : `${daemon?.watched_paths ?? 0} 个目录`}
             </span>
           </div>
           <div className="sf-row"><span>下次定时同步</span><span className="mono">{daemon?.next_scheduled_sync ?? "--"}</span></div>
@@ -654,6 +698,41 @@ export default function App() {
             </div>
 
             <div className="card">
+              <div className="card-header">
+                <div>
+                  <div className="card-title">实时同步动态日志</div>
+                  <div className="card-sub">
+                    {daemon?.syncing_now
+                      ? "正在执行增量热快照与远端同步..."
+                      : daemon?.pending_changes
+                      ? `检测到 ${daemon.pending_changes} 处文件变更 (${daemon.last_changed_file ?? ""})，防抖静默后自动同步`
+                      : `已实时监听 ${daemon?.watched_paths ?? 0} 个目录 · 最近自动同步：${daemon?.last_auto_sync ?? "等待变更"}`}
+                  </div>
+                </div>
+                <span className={`badge ${daemon?.realtime_enabled ? "badge-ok" : ""}`}>
+                  {daemon?.realtime_enabled ? "实时同步运行中" : "实时同步已暂停"}
+                </span>
+              </div>
+              <table>
+                <thead><tr><th>时间</th><th>触发方式</th><th>同步详情</th><th>状态</th></tr></thead>
+                <tbody>
+                  {(daemon?.recent_logs ?? []).length === 0 ? (
+                    <tr><td colSpan={4} style={{ textAlign: "center", padding: 18 }}>实时监听已就绪，任意 IDE 会话发生变更后将自动防抖触发热快照并记录于此。</td></tr>
+                  ) : (
+                    (daemon?.recent_logs ?? []).map((log, i) => (
+                      <tr key={i}>
+                        <td className="mono">{log.timestamp}</td>
+                        <td><span className="badge">{log.trigger === "realtime" ? "实时变更" : "定时调度"}</span></td>
+                        <td>{log.detail}</td>
+                        <td><span className={`badge ${log.success ? "badge-ok" : "badge-warn"}`}>{log.success ? "成功" : "待处理"}</span></td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="card">
               <div className="card-header"><div className="card-title">真实快照记录</div></div>
               <table>
                 <thead><tr><th>快照 ID</th><th>创建时间</th><th>数据源</th><th>文件数</th><th>原始 → 压缩</th><th>状态</th></tr></thead>
@@ -687,6 +766,10 @@ export default function App() {
                 <div className="page-desc">直接读取本地会话记录与 Artifacts，支持脱敏导出 Markdown</div>
               </div>
               <div className="header-actions">
+                <span className={`badge ${daemon?.realtime_enabled ? "badge-ok" : ""}`}>
+                  {daemon?.realtime_enabled ? "实时监听中 · 变更自动刷新" : "实时同步已暂停"}
+                </span>
+                <button className="btn btn-secondary" onClick={refreshAll}>刷新列表</button>
                 <button className="btn btn-primary" onClick={handleExportMd} disabled={!selectedSession}>导出当前会话 Markdown</button>
               </div>
             </div>

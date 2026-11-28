@@ -290,3 +290,13 @@ tr:last-child td { border-bottom: none; }
 .chart-stack:hover { filter: brightness(1.08); transform: scaleY(1.02); transform-origin: bottom; transition: all 0.12s; }
 .dm-col:hover .dm-dot.on { transform: scale(1.22); transition: transform 0.1s; }
 .dm-col:hover .dm-dot:not(.on) { background: var(--border-strong); }
+
+.live-dot {
+  width: 7px; height: 7px; border-radius: 50%; background: var(--green); display: inline-block;
+  animation: livePulse 2s infinite;
+}
+@keyframes livePulse {
+  0% { box-shadow: 0 0 0 0 rgba(77, 124, 91, 0.55); }
+  70% { box-shadow: 0 0 0 6px rgba(77, 124, 91, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(77, 124, 91, 0); }
+}
