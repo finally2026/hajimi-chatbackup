@@ -1,0 +1,17 @@
+# Dependencies
+node_modules/
+
+# Build outputs
+dist/
+src-tauri/target/
+
+# OS & Editor files
+.DS_Store
+Thumbs.db
+*.log
+*.tmp
+
+# Local user vault / secrets (never commit backups)
+.hajimi-vault/
+*.env
+.env.*

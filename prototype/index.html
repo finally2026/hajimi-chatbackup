@@ -1,0 +1,1357 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Hajimi Vault — 全栈 AI 开发会话灾备与用量分析平台</title>
+  <style>
+    :root {
+      /* Claude Light Editorial Palette (Warm Alabaster + Terracotta) */
+      --bg-outer: #ebe8e0;
+      --bg-app: #faf9f5;
+      --bg-sidebar: #f3f1ea;
+      --bg-card: #ffffff;
+      --bg-subtle: #f4f2ec;
+      --bg-hover: #ece9e0;
+      --border: #e5e2d9;
+      --border-strong: #d4d0c5;
+      --text-primary: #141413;
+      --text-secondary: #5c5b57;
+      --text-muted: #87857e;
+      --accent: #d97757;
+      --accent-hover: #c46445;
+      --accent-soft: rgba(217, 119, 87, 0.12);
+      --primary-btn: #141413;
+      --primary-btn-hover: #2c2b29;
+      --primary-btn-text: #faf9f5;
+      --green: #4d7c5b;
+      --green-soft: rgba(77, 124, 91, 0.12);
+      --amber: #b87d2e;
+      --amber-soft: rgba(184, 125, 46, 0.12);
+      --red: #c24135;
+      --dot-empty: #e9e5dc;
+      --radius: 10px;
+      --radius-sm: 7px;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      --font-serif: Georgia, "Times New Roman", "Songti SC", "STSong", serif;
+      --font-mono: "JetBrains Mono", "Cascadia Code", ui-monospace, SFMono-Regular, Consolas, monospace;
+    }
+
+    [data-theme="dark"] {
+      /* Claude Dark Palette (Warm Charcoal + Terracotta) */
+      --bg-outer: #141413;
+      --bg-app: #1f1e1d;
+      --bg-sidebar: #191817;
+      --bg-card: #262523;
+      --bg-subtle: #2d2c29;
+      --bg-hover: #33312e;
+      --border: #363430;
+      --border-strong: #494640;
+      --text-primary: #f4f2ec;
+      --text-secondary: #b5b2a8;
+      --text-muted: #85827a;
+      --accent: #da7756;
+      --accent-hover: #e58868;
+      --accent-soft: rgba(218, 119, 86, 0.16);
+      --primary-btn: #f4f2ec;
+      --primary-btn-hover: #ffffff;
+      --primary-btn-text: #141413;
+      --green: #6da37d;
+      --green-soft: rgba(109, 163, 125, 0.14);
+      --amber: #d49b4b;
+      --amber-soft: rgba(212, 155, 75, 0.14);
+      --red: #e06358;
+      --dot-empty: #32302c;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: var(--font-sans);
+      background: var(--bg-outer);
+      color: var(--text-primary);
+      height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+      overflow: hidden;
+      font-variant-numeric: tabular-nums;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .app-window {
+      width: 100%;
+      max-width: 1440px;
+      height: calc(100vh - 28px);
+      max-height: 920px;
+      background: var(--bg-app);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.12);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* Titlebar */
+    .titlebar {
+      height: 42px;
+      background: var(--bg-sidebar);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 16px;
+      user-select: none;
+      flex-shrink: 0;
+    }
+    .titlebar-left { display: flex; align-items: center; gap: 10px; font-size: 12.5px; color: var(--text-secondary); }
+    .window-dots { display: flex; gap: 7px; margin-right: 4px; }
+    .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--border-strong); }
+    .titlebar-right { display: flex; align-items: center; gap: 12px; }
+    .status-pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      font-size: 11.5px; color: var(--text-secondary);
+      background: var(--bg-card); border: 1px solid var(--border);
+      padding: 3px 10px; border-radius: 99px;
+    }
+    .status-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); }
+
+    /* Shell */
+    .app-body { display: flex; flex: 1; min-height: 0; }
+
+    /* Sidebar */
+    .sidebar {
+      width: 232px;
+      background: var(--bg-sidebar);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      padding: 16px 12px;
+      flex-shrink: 0;
+    }
+    .brand {
+      display: flex; align-items: center; gap: 10px;
+      padding: 2px 8px 16px; border-bottom: 1px solid var(--border); margin-bottom: 12px;
+    }
+    .brand-mark {
+      width: 28px; height: 28px; border-radius: 7px;
+      background: var(--accent); color: #ffffff;
+      display: flex; align-items: center; justify-content: center;
+      font-weight: 700; font-size: 13px; letter-spacing: -0.5px;
+    }
+    .brand-name { font-size: 13.5px; font-weight: 700; color: var(--text-primary); }
+    .brand-sub { font-size: 11px; color: var(--text-muted); }
+
+    .nav-group-label {
+      font-size: 10.5px; font-weight: 600; color: var(--text-muted);
+      text-transform: uppercase; letter-spacing: 0.6px;
+      padding: 8px 10px 4px;
+    }
+    .nav-list { display: flex; flex-direction: column; gap: 2px; flex: 1; }
+    .nav-item {
+      display: flex; align-items: center; gap: 9px;
+      padding: 8px 10px; border-radius: var(--radius-sm);
+      color: var(--text-secondary); font-size: 13px; font-weight: 500;
+      cursor: pointer; transition: all 0.12s;
+    }
+    .nav-item svg { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 1.75; flex-shrink: 0; opacity: 0.8; }
+    .nav-item:hover { background: var(--bg-hover); color: var(--text-primary); }
+    .nav-item.active { background: var(--bg-card); color: var(--text-primary); font-weight: 600; box-shadow: 0 1px 2px rgba(0,0,0,0.05); border: 1px solid var(--border); padding: 7px 9px; }
+    .nav-item.active svg { opacity: 1; color: var(--accent); }
+    .nav-count {
+      margin-left: auto; font-size: 11px; color: var(--text-muted);
+      font-family: var(--font-mono);
+    }
+
+    .sidebar-footer {
+      margin-top: auto; padding: 11px 12px; border-radius: var(--radius);
+      background: var(--bg-card); border: 1px solid var(--border);
+      font-size: 11.5px; color: var(--text-secondary);
+      display: flex; flex-direction: column; gap: 6px;
+    }
+    .sf-row { display: flex; justify-content: space-between; align-items: center; }
+
+    /* Main Content */
+    .main { flex: 1; display: flex; flex-direction: column; min-width: 0; overflow: hidden; background: var(--bg-app); }
+    .view { display: none; flex: 1; overflow-y: auto; padding: 24px 28px; }
+    .view.active { display: flex; flex-direction: column; gap: 18px; }
+
+    .page-header {
+      display: flex; align-items: flex-start; justify-content: space-between;
+      gap: 16px; flex-wrap: wrap;
+    }
+    .page-title { font-family: var(--font-serif); font-size: 22px; font-weight: 600; letter-spacing: -0.2px; color: var(--text-primary); }
+    .page-desc { font-size: 12.5px; color: var(--text-muted); margin-top: 4px; }
+    .header-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+
+    /* Buttons & Inputs */
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      padding: 7px 13px; border-radius: var(--radius-sm);
+      font-size: 12.5px; font-weight: 500; cursor: pointer;
+      border: 1px solid transparent; transition: all 0.12s;
+      font-family: inherit; white-space: nowrap; flex-shrink: 0;
+    }
+    .btn svg { width: 14px; height: 14px; stroke: currentColor; fill: none; stroke-width: 1.8; }
+    .btn-primary { background: var(--primary-btn); color: var(--primary-btn-text); }
+    .btn-primary:hover { background: var(--primary-btn-hover); }
+    .btn-accent { background: var(--accent); color: #fff; }
+    .btn-accent:hover { background: var(--accent-hover); }
+    .btn-secondary { background: var(--bg-card); color: var(--text-primary); border-color: var(--border); }
+    .btn-secondary:hover { background: var(--bg-hover); border-color: var(--border-strong); }
+    .btn-sm { padding: 5px 10px; font-size: 12px; }
+
+    .input {
+      background: var(--bg-card); border: 1px solid var(--border);
+      color: var(--text-primary); padding: 7px 10px; border-radius: var(--radius-sm);
+      font-size: 12.5px; outline: none; font-family: inherit;
+    }
+    .input:focus { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+
+    /* Segmented Control */
+    .seg-group {
+      display: inline-flex; background: var(--bg-subtle); border: 1px solid var(--border);
+      border-radius: var(--radius-sm); padding: 2px; gap: 2px;
+    }
+    .seg-btn {
+      padding: 4px 10px; font-size: 12px; font-weight: 500; color: var(--text-secondary);
+      border-radius: 4px; cursor: pointer; border: none; background: transparent; white-space: nowrap;
+    }
+    .seg-btn.active { background: var(--bg-card); color: var(--text-primary); box-shadow: 0 1px 2px rgba(0,0,0,0.06); }
+
+    /* Grids & Cards */
+    .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+    .grid-2 { display: grid; grid-template-columns: 1.3fr 1fr; gap: 16px; }
+    .grid-2-eq { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+
+    .card {
+      background: var(--bg-card); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 16px 18px;
+    }
+    .card-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; gap: 10px; }
+    .card-title { font-size: 13.5px; font-weight: 600; color: var(--text-primary); }
+    .card-sub { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+
+    .stat-label { font-size: 12px; color: var(--text-muted); margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; }
+    .stat-value { font-size: 22px; font-weight: 700; letter-spacing: -0.4px; color: var(--text-primary); }
+    .stat-sub { font-size: 11.5px; color: var(--text-muted); margin-top: 5px; }
+
+    /* Restrained Badges */
+    .badge {
+      display: inline-flex; align-items: center; gap: 5px;
+      font-size: 11px; padding: 2px 8px; border-radius: 99px; font-weight: 500;
+      background: var(--bg-subtle); color: var(--text-secondary); border: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    .badge-ok { background: var(--green-soft); color: var(--green); border-color: transparent; }
+    .badge-info { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
+    .badge-warn { background: var(--amber-soft); color: var(--amber); border-color: transparent; }
+
+    .mono { font-family: var(--font-mono); font-size: 12px; }
+
+    /* Achievement Strip */
+    .achieve-strip {
+      display: grid; grid-template-columns: repeat(5, 1fr);
+      background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius);
+    }
+    .achieve-item { padding: 16px 12px; text-align: center; border-right: 1px solid var(--border); }
+    .achieve-item:last-child { border-right: none; }
+    .achieve-val { font-size: 20px; font-weight: 700; color: var(--text-primary); letter-spacing: -0.3px; }
+    .achieve-lbl { font-size: 12px; color: var(--text-muted); margin-top: 4px; }
+
+    /* Dot Matrix */
+    .dot-matrix-wrap { display: flex; flex-direction: column; gap: 8px; overflow-x: auto; padding-bottom: 2px; }
+    .dot-matrix { display: flex; gap: 4px; align-items: flex-end; justify-content: space-between; min-width: 720px; }
+    .dm-col { display: flex; flex-direction: column-reverse; gap: 4px; cursor: pointer; }
+    .dm-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--dot-empty); transition: transform 0.1s; }
+    .dm-dot.on { background: var(--accent); }
+    .dm-col:hover .dm-dot.on { transform: scale(1.15); }
+    .dm-months { display: flex; justify-content: space-between; font-size: 11px; color: var(--text-muted); min-width: 720px; }
+
+    /* Charts */
+    .chart-bars {
+      display: flex; align-items: flex-end; gap: 14px; height: 150px;
+      padding: 12px 8px 4px; border-bottom: 1px solid var(--border);
+    }
+    .chart-col { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; height: 100%; justify-content: flex-end; }
+    .chart-stack {
+      width: 100%; max-width: 32px; display: flex; flex-direction: column-reverse;
+      border-radius: 4px 4px 0 0; overflow: hidden; cursor: pointer;
+    }
+    .chart-lbl { font-size: 11px; color: var(--text-muted); font-family: var(--font-mono); }
+
+    .dim-legend-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px 16px; margin-top: 14px; }
+    .dim-legend-item { display: flex; align-items: center; gap: 9px; }
+    .dim-bar { width: 3px; height: 28px; border-radius: 99px; flex-shrink: 0; }
+    .dim-name { font-size: 12px; color: var(--text-secondary); }
+    .dim-pct { font-size: 13px; font-weight: 600; color: var(--text-primary); }
+
+    .hour-bars { display: flex; align-items: flex-end; gap: 4px; height: 118px; padding-top: 8px; border-bottom: 1px solid var(--border); }
+    .hour-col { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; height: 100%; justify-content: flex-end; }
+    .hour-bar { width: 100%; border-radius: 2px 2px 0 0; cursor: pointer; background: var(--accent); opacity: 0.78; transition: opacity 0.12s; }
+    .hour-bar:hover { opacity: 1; }
+    .hour-lbl { font-size: 9.5px; color: var(--text-muted); font-family: var(--font-mono); }
+
+    /* Tables */
+    table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    th {
+      text-align: left; color: var(--text-muted); font-weight: 500;
+      padding: 8px 10px; border-bottom: 1px solid var(--border); white-space: nowrap;
+    }
+    td { padding: 10px; border-bottom: 1px solid var(--border); color: var(--text-secondary); }
+    tr:last-child td { border-bottom: none; }
+    .rank-row { cursor: pointer; }
+    .rank-row:hover { background: var(--bg-hover); }
+    .rank-detail { display: none; background: var(--bg-subtle); }
+    .rank-detail.open { display: table-row; }
+
+    .mini-bar-track { width: 72px; height: 6px; background: var(--bg-subtle); border-radius: 99px; overflow: hidden; display: inline-block; vertical-align: middle; margin-right: 6px; }
+    .mini-bar-fill { height: 100%; border-radius: 99px; background: var(--accent); }
+
+    /* Progress */
+    .backup-progress { display: none; background: var(--bg-subtle); border: 1px solid var(--border-strong); border-radius: var(--radius); padding: 12px 16px; }
+    .backup-progress.show { display: block; }
+    .progress-track { height: 6px; background: var(--border); border-radius: 99px; overflow: hidden; margin: 8px 0 6px; }
+    .progress-fill { height: 100%; width: 0%; background: var(--accent); transition: width 0.25s ease; }
+
+    /* Sub-cards & Switches */
+    .sub-card {
+      background: var(--bg-subtle); border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 12px 14px; display: flex; flex-direction: column; gap: 6px;
+    }
+    .row-card {
+      background: var(--bg-subtle); border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 12px 14px; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    }
+    .switch {
+      width: 34px; height: 19px; border-radius: 99px; background: var(--border-strong);
+      position: relative; cursor: pointer; transition: 0.18s; flex-shrink: 0;
+    }
+    .switch.on { background: var(--accent); }
+    .switch::after {
+      content: ""; width: 13px; height: 13px; border-radius: 50%; background: #fff;
+      position: absolute; top: 3px; left: 3px; transition: 0.18s;
+    }
+    .switch.on::after { left: 18px; }
+
+    /* Explorer */
+    .explorer-layout { display: grid; grid-template-columns: 350px 1fr; gap: 16px; flex: 1; min-height: 0; }
+    .pane { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius); display: flex; flex-direction: column; overflow: hidden; }
+    .pane-head { padding: 12px 14px; border-bottom: 1px solid var(--border); display: flex; flex-direction: column; gap: 8px; }
+    .session-items { flex: 1; overflow-y: auto; padding: 8px; display: flex; flex-direction: column; gap: 4px; }
+    .session-item { padding: 10px 12px; border-radius: var(--radius-sm); cursor: pointer; border: 1px solid transparent; }
+    .session-item:hover { background: var(--bg-hover); }
+    .session-item.active { background: var(--accent-soft); border-color: rgba(217, 119, 87, 0.3); }
+    .reader-head { padding: 14px 18px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .reader-body { flex: 1; overflow-y: auto; padding: 16px 20px; display: flex; flex-direction: column; gap: 12px; }
+    .msg-box { padding: 12px 14px; border-radius: var(--radius); border: 1px solid var(--border); font-size: 13px; line-height: 1.65; }
+    .msg-user { background: var(--bg-subtle); }
+    .thinking-box { border-left: 2px solid var(--border-strong); padding: 6px 12px; margin-bottom: 8px; font-size: 12px; color: var(--text-muted); }
+    .code-block { background: var(--bg-subtle); border: 1px solid var(--border); border-radius: 6px; padding: 10px 12px; font-family: var(--font-mono); font-size: 12px; overflow-x: auto; margin-top: 8px; color: var(--text-primary); }
+
+    /* Recovery Wizard */
+    .stepper { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+    .step-box { padding: 12px 14px; border-radius: var(--radius); background: var(--bg-card); border: 1px solid var(--border); display: flex; align-items: center; gap: 10px; cursor: pointer; }
+    .step-box.active { border-color: var(--accent); background: var(--accent-soft); }
+    .step-num { width: 22px; height: 22px; border-radius: 50%; background: var(--bg-subtle); border: 1px solid var(--border); display: flex; align-items: center; justify-content: center; font-size: 11.5px; font-weight: 600; }
+    .step-box.active .step-num { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .wizard-pane { display: none; }
+    .wizard-pane.active { display: flex; flex-direction: column; gap: 14px; }
+    .mode-card { padding: 14px 16px; border-radius: var(--radius); border: 1.5px solid var(--border); background: var(--bg-card); cursor: pointer; }
+    .mode-card.selected { border-color: var(--accent); background: var(--accent-soft); }
+    .tool-check-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .tool-check { background: var(--bg-subtle); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 8px 10px; font-size: 12px; display: flex; align-items: center; gap: 8px; cursor: pointer; }
+
+    .toast {
+      position: fixed; bottom: 24px; right: 28px;
+      background: var(--primary-btn); color: var(--primary-btn-text);
+      padding: 10px 16px; border-radius: var(--radius); font-size: 12.5px; font-weight: 500;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+      opacity: 0; transform: translateY(10px); pointer-events: none; transition: all 0.2s; z-index: 100;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 99px; }
+  </style>
+</head>
+<body>
+  <div class="app-window">
+    <!-- Titlebar -->
+    <div class="titlebar">
+      <div class="titlebar-left">
+        <div class="window-dots"><div class="dot"></div><div class="dot"></div><div class="dot"></div></div>
+        <strong style="color:var(--text-primary); font-weight:600;">Hajimi Vault</strong>
+        <span>v1.2.0 · AI Engineering Session Backup & Analytics</span>
+      </div>
+      <div class="titlebar-right">
+        <div class="status-pill"><span class="status-dot"></span>Daemon Active · 8 Sources Watched</div>
+        <button class="btn btn-secondary btn-sm" id="theme-toggle" onclick="toggleTheme()">深色模式</button>
+      </div>
+    </div>
+
+    <div class="app-body">
+      <!-- Sidebar -->
+      <aside class="sidebar">
+        <div class="brand">
+          <div class="brand-mark">HV</div>
+          <div>
+            <div class="brand-name">Hajimi Vault</div>
+            <div class="brand-sub">AI 会话灾备与用量分析</div>
+          </div>
+        </div>
+
+        <nav class="nav-list">
+          <div class="nav-group-label">工作台</div>
+          <div class="nav-item active" data-view="analytics">
+            <svg viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M7 16l4-4 4 4 6-6"/></svg>
+            用量与费用评估
+            <span class="nav-count">48.6M</span>
+          </div>
+          <div class="nav-item" data-view="dashboard">
+            <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+            灾备概览
+            <span class="nav-count">3-2-1</span>
+          </div>
+          <div class="nav-item" data-view="explorer">
+            <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+            离线会话提取
+            <span class="nav-count">684</span>
+          </div>
+
+          <div class="nav-group-label">配置与恢复</div>
+          <div class="nav-item" data-view="agents">
+            <svg viewBox="0 0 24 24"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
+            数据源与热备
+            <span class="nav-count">8/12</span>
+          </div>
+          <div class="nav-item" data-view="targets">
+            <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 15"/></svg>
+            同步目标与定时
+            <span class="nav-count">3</span>
+          </div>
+          <div class="nav-item" data-view="recovery">
+            <svg viewBox="0 0 24 24"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
+            坏盘 / 新机恢复
+          </div>
+        </nav>
+
+        <div class="sidebar-footer">
+          <div class="sf-row"><span>本地加密算法</span><span class="mono">AES-256-GCM</span></div>
+          <div class="sf-row"><span>下次定时同步</span><span class="mono">12:30</span></div>
+          <div class="sf-row"><span>已去重压缩体积</span><span class="mono">1.48 GB</span></div>
+        </div>
+      </aside>
+
+      <!-- Main Workspace -->
+      <main class="main">
+        <!-- VIEW 1: USAGE & BILLING ANALYTICS (Default to showcase clean reference layout) -->
+        <section class="view active" id="view-analytics">
+          <div class="page-header">
+            <div>
+              <div class="page-title">使用情况、开发时段与费用评估</div>
+              <div class="page-desc">跨 12 类 AI IDE / CLI / Harness 统一统计 Token 消耗、编程时间段分布与等效 API 成本</div>
+            </div>
+            <div class="header-actions">
+              <div class="seg-group" id="range-seg">
+                <button class="seg-btn" onclick="setUsageRange('7d', this)">7 天</button>
+                <button class="seg-btn active" onclick="setUsageRange('30d', this)">30 天</button>
+                <button class="seg-btn" onclick="setUsageRange('all', this)">全部</button>
+              </div>
+              <select class="input" id="usage-currency" style="width:92px;" onchange="renderAnalytics()">
+                <option value="USD">USD ($)</option>
+                <option value="CNY">CNY (¥)</option>
+              </select>
+              <button class="btn btn-secondary" onclick="togglePricingBox()">编辑单价</button>
+              <button class="btn btn-primary" onclick="showToast('已导出用量与费用明细报表：ai_usage_202611.csv')">导出 CSV</button>
+            </div>
+          </div>
+
+          <!-- Collapsible Pricing Table -->
+          <div class="card" id="pricing-editor" style="display:none; background:var(--bg-subtle);">
+            <div class="card-header" style="margin-bottom:10px;">
+              <div class="card-title">自定义模型单价表（USD / 1M Tokens，实时重算全页费用）</div>
+              <button class="btn btn-secondary btn-sm" onclick="togglePricingBox()">收起</button>
+            </div>
+            <div class="grid-4">
+              <div class="sub-card" style="background:var(--bg-card);">
+                <div class="mono" style="font-weight:600;">gemini-3.1-pro</div>
+                <div style="font-size:11px; color:var(--text-muted);">Input / Output</div>
+                <div style="display:flex; gap:6px;">
+                  <input class="input mono" id="p-gemini-in" type="number" step="0.1" value="1.25" style="width:50%;" oninput="renderAnalytics()" />
+                  <input class="input mono" id="p-gemini-out" type="number" step="0.5" value="5.0" style="width:50%;" oninput="renderAnalytics()" />
+                </div>
+              </div>
+              <div class="sub-card" style="background:var(--bg-card);">
+                <div class="mono" style="font-weight:600;">claude-sonnet-4</div>
+                <div style="font-size:11px; color:var(--text-muted);">Input / Output</div>
+                <div style="display:flex; gap:6px;">
+                  <input class="input mono" id="p-claude-in" type="number" step="0.1" value="3.0" style="width:50%;" oninput="renderAnalytics()" />
+                  <input class="input mono" id="p-claude-out" type="number" step="0.5" value="15.0" style="width:50%;" oninput="renderAnalytics()" />
+                </div>
+              </div>
+              <div class="sub-card" style="background:var(--bg-card);">
+                <div class="mono" style="font-weight:600;">gpt-5-codex</div>
+                <div style="font-size:11px; color:var(--text-muted);">Input / Output</div>
+                <div style="display:flex; gap:6px;">
+                  <input class="input mono" id="p-codex-in" type="number" step="0.1" value="2.5" style="width:50%;" oninput="renderAnalytics()" />
+                  <input class="input mono" id="p-codex-out" type="number" step="0.5" value="10.0" style="width:50%;" oninput="renderAnalytics()" />
+                </div>
+              </div>
+              <div class="sub-card" style="background:var(--bg-card);">
+                <div class="mono" style="font-weight:600;">deepseek-r1 / v3</div>
+                <div style="font-size:11px; color:var(--text-muted);">Input / Output</div>
+                <div style="display:flex; gap:6px;">
+                  <input class="input mono" id="p-ds-in" type="number" step="0.05" value="0.55" style="width:50%;" oninput="renderAnalytics()" />
+                  <input class="input mono" id="p-ds-out" type="number" step="0.1" value="2.19" style="width:50%;" oninput="renderAnalytics()" />
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 5-Metric Summary Strip -->
+          <div class="achieve-strip">
+            <div class="achieve-item">
+              <div class="achieve-val" id="kpi-total-tokens">48.62 M</div>
+              <div class="achieve-lbl">累计 Token 数</div>
+            </div>
+            <div class="achieve-item">
+              <div class="achieve-val" id="kpi-peak-tokens">7.40 M</div>
+              <div class="achieve-lbl">单日 Token 峰值</div>
+            </div>
+            <div class="achieve-item">
+              <div class="achieve-val">4 小时 45 分</div>
+              <div class="achieve-lbl">最长任务用时</div>
+            </div>
+            <div class="achieve-item">
+              <div class="achieve-val">34 天</div>
+              <div class="achieve-lbl">最长连续天数</div>
+            </div>
+            <div class="achieve-item">
+              <div class="achieve-val">5 天</div>
+              <div class="achieve-lbl">当前连续天数</div>
+            </div>
+          </div>
+
+          <!-- Cost & Efficiency KPIs -->
+          <div class="grid-4">
+            <div class="card">
+              <div class="stat-label"><span>等效 API 费用评估</span><span class="badge">实时单价</span></div>
+              <div class="stat-value" id="kpi-cost">$101.81</div>
+              <div class="stat-sub" id="kpi-cost-cny">约 ¥738.12 · 精确日志 91%</div>
+            </div>
+            <div class="card">
+              <div class="stat-label"><span>Prompt 缓存节省</span><span class="badge badge-ok">命中 71.8%</span></div>
+              <div class="stat-value" style="color:var(--green);" id="kpi-cache-saved">-$45.30</div>
+              <div class="stat-sub" id="kpi-cache-tokens">Cache Read 28.3M Tokens</div>
+            </div>
+            <div class="card">
+              <div class="stat-label"><span>订阅 ROI (对比 $40/月)</span><span class="badge badge-ok">已回本</span></div>
+              <div class="stat-value" id="kpi-roi">2.55x</div>
+              <div class="stat-sub" id="kpi-roi-sub">相比纯 API 净省 $61.81</div>
+            </div>
+            <div class="card">
+              <div class="stat-label"><span>高频开发时段</span><span class="badge badge-info">晚间高峰</span></div>
+              <div class="stat-value" style="font-size:19px; padding-top:3px;">21:00 - 01:00</div>
+              <div class="stat-sub">占全天 Token 消耗 41.2%</div>
+            </div>
+          </div>
+
+          <!-- Dot Matrix Activity Graph -->
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <div class="card-title">Token 活动</div>
+                <div class="card-sub" id="dot-hover-info">近 12 个月活跃度分布 · 悬停点阵查看周期明细</div>
+              </div>
+              <div class="seg-group">
+                <button class="seg-btn" onclick="setDotMode('daily', this)">每天</button>
+                <button class="seg-btn active" onclick="setDotMode('weekly', this)">每周</button>
+                <button class="seg-btn" onclick="setDotMode('cumulative', this)">累计总量</button>
+              </div>
+            </div>
+            <div class="dot-matrix-wrap">
+              <div class="dot-matrix" id="dot-matrix"></div>
+              <div class="dm-months">
+                <span>12月</span><span>1月</span><span>2月</span><span>3月</span><span>4月</span><span>5月</span>
+                <span>6月</span><span>7月</span><span>8月</span><span>9月</span><span>10月</span><span>11月</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Usage History & 24h Coding Rhythm -->
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <div class="card-title">用量历史记录</div>
+                  <div class="card-sub" id="chart-hover-info">2026/11/22 - 2026/11/28 · 按所选维度拆解</div>
+                </div>
+                <select class="input" id="usage-dim" style="width:128px;" onchange="renderAnalytics()">
+                  <option value="feature">按功能</option>
+                  <option value="model">按模型</option>
+                  <option value="tool">按工具/界面</option>
+                  <option value="project">按工程项目</option>
+                </select>
+              </div>
+              <div class="chart-bars" id="daily-chart"></div>
+              <div class="dim-legend-grid" id="dim-legend-grid"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <div class="card-title">开发时间段统计（24 小时分布）</div>
+                  <div class="card-sub" id="hour-hover-info">悬停小时柱查看时段 Token 与活跃占比</div>
+                </div>
+                <span class="badge badge-warn" id="budget-tag">月预算已用 68%</span>
+              </div>
+              <div class="hour-bars" id="hour-bars"></div>
+              <div class="grid-4" style="margin-top:12px; gap:8px;">
+                <div class="sub-card" style="padding:8px; text-align:center;">
+                  <div style="font-size:11px; color:var(--text-muted);">凌晨 00-06</div>
+                  <div style="font-size:13.5px; font-weight:600;">14.2%</div>
+                </div>
+                <div class="sub-card" style="padding:8px; text-align:center;">
+                  <div style="font-size:11px; color:var(--text-muted);">上午 06-12</div>
+                  <div style="font-size:13.5px; font-weight:600;">21.6%</div>
+                </div>
+                <div class="sub-card" style="padding:8px; text-align:center;">
+                  <div style="font-size:11px; color:var(--text-muted);">下午 12-18</div>
+                  <div style="font-size:13.5px; font-weight:600;">26.8%</div>
+                </div>
+                <div class="sub-card" style="padding:8px; text-align:center;">
+                  <div style="font-size:11px; color:var(--text-muted);">晚间 18-24</div>
+                  <div style="font-size:13.5px; font-weight:600; color:var(--accent);">37.4%</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Expandable Session Ranking -->
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <div class="card-title">会话用量排行</div>
+                <div class="card-sub">点击任意行展开子智能体、主对话与模型成本拆解</div>
+              </div>
+              <span class="badge">Top 5 高消耗会话</span>
+            </div>
+            <table>
+              <thead>
+                <tr>
+                  <th>会话名称</th>
+                  <th>来源工具</th>
+                  <th>开发用时</th>
+                  <th>占周限额 %</th>
+                  <th>消耗 Tokens</th>
+                  <th>费用评估</th>
+                </tr>
+              </thead>
+              <tbody id="session-rank-tbody"></tbody>
+            </table>
+          </div>
+
+          <!-- Model Usage Table -->
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <div class="card-title">模型用量与费用明细</div>
+                <div class="card-sub">优先提取原生日志 Token，未记录工具自动使用本地 Tokenizer 估算</div>
+              </div>
+            </div>
+            <table>
+              <thead>
+                <tr>
+                  <th>模型名称</th>
+                  <th>主要调用工具</th>
+                  <th>Input</th>
+                  <th>Cache Read</th>
+                  <th>Output / Reasoning</th>
+                  <th>占比</th>
+                  <th>费用评估</th>
+                </tr>
+              </thead>
+              <tbody id="model-usage-tbody"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- VIEW 2: BACKUP DASHBOARD -->
+        <section class="view" id="view-dashboard">
+          <div class="page-header">
+            <div>
+              <div class="page-title">灾备概览与快照状态</div>
+              <div class="page-desc">3-2-1 容灾守护 8 款已安装 AI 工具与自定义热备目录，支持 SQLite WAL 无锁快照</div>
+            </div>
+            <div class="header-actions">
+              <button class="btn btn-secondary" onclick="showToast('SHA-256 全量块完整性校验通过，0 损坏块')">完整性校验</button>
+              <button class="btn btn-primary" id="btn-backup-now" onclick="runBackupSimulation()">立即执行增量快照</button>
+            </div>
+          </div>
+
+          <div class="backup-progress" id="backup-progress">
+            <div style="display:flex; justify-content:space-between; font-size:12.5px;">
+              <strong id="bp-stage">正在执行增量快照...</strong>
+              <span class="mono" id="bp-pct">0%</span>
+            </div>
+            <div class="progress-track"><div class="progress-fill" id="bp-fill"></div></div>
+            <div style="font-size:11.5px; color:var(--text-muted);" id="bp-detail"></div>
+          </div>
+
+          <div class="grid-4">
+            <div class="card">
+              <div class="stat-label"><span>3-2-1 容灾评分</span><span class="badge badge-ok">健康</span></div>
+              <div class="stat-value">98 / 100</div>
+              <div class="stat-sub">3 副本 · 2 介质 · 1 异地加密</div>
+            </div>
+            <div class="card">
+              <div class="stat-label"><span>已保护会话数</span><span class="badge">8 端统一</span></div>
+              <div class="stat-value">684</div>
+              <div class="stat-sub">AGY 340 · Cursor 96 · Claude 68 · 其他 180</div>
+            </div>
+            <div class="card">
+              <div class="stat-label"><span>去重压缩后体积</span><span class="badge badge-info">省 81.9%</span></div>
+              <div class="stat-value">1.48 GB</div>
+              <div class="stat-sub">原始 8.19 GB · Zstd + SHA-256</div>
+            </div>
+            <div class="card">
+              <div class="stat-label"><span>最近快照时间</span><span class="badge badge-ok">已同步</span></div>
+              <div class="stat-value" id="last-snap-time" style="font-size:19px; padding-top:3px;">8 分钟前</div>
+              <div class="stat-sub">增量 5.1 MB · 耗时 2.1s</div>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-header">
+                <div class="card-title">最近快照记录</div>
+                <span class="badge">自动防抖 30s</span>
+              </div>
+              <table>
+                <thead><tr><th>快照 ID</th><th>数据源</th><th>时间</th><th>增量</th><th>状态</th></tr></thead>
+                <tbody id="snapshot-tbody">
+                  <tr><td class="mono">snap_20261128_1150</td><td>Antigravity, Claude</td><td>今天 11:50</td><td class="mono">5.1 MB</td><td><span class="badge badge-ok">3/3 已同步</span></td></tr>
+                  <tr><td class="mono">snap_20261128_1015</td><td>Cursor, OpenCode</td><td>今天 10:15</td><td class="mono">8.7 MB</td><td><span class="badge badge-ok">3/3 已同步</span></td></tr>
+                  <tr><td class="mono">snap_20261127_2240</td><td>VS Code, WorkBuddy</td><td>昨天 22:40</td><td class="mono">24.3 MB</td><td><span class="badge badge-ok">3/3 已同步</span></td></tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <div class="card-title">各工具本地数据体积</div>
+                <span class="mono" style="color:var(--text-muted);">8.19 GB</span>
+              </div>
+              <table>
+                <tbody>
+                  <tr><td>Antigravity</td><td>340 会话</td><td class="mono">6.86 GB</td><td><span class="badge">SQLite WAL</span></td></tr>
+                  <tr><td>Cursor</td><td>96 会话</td><td class="mono">420 MB</td><td><span class="badge">VSCDB</span></td></tr>
+                  <tr><td>WorkBuddy / CodeBuddy</td><td>49 会话</td><td class="mono">360 MB</td><td><span class="badge">Blobs</span></td></tr>
+                  <tr><td>Claude Code / Codex</td><td>110 会话</td><td class="mono">345 MB</td><td><span class="badge">JSONL</span></td></tr>
+                  <tr><td>OpenCode / VS Code</td><td>89 会话</td><td class="mono">205 MB</td><td><span class="badge">SQLite</span></td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 3: OFFLINE EXPLORER -->
+        <section class="view" id="view-explorer">
+          <div class="page-header">
+            <div>
+              <div class="page-title">跨工具离线会话提取（USIR 统一检索）</div>
+              <div class="page-desc">无需启动原 IDE，基于本地 FTS5 索引全文检索并导出 Markdown / 便携工程归档</div>
+            </div>
+            <div class="header-actions">
+              <button class="btn btn-secondary" onclick="showToast('已批量导出当前筛选会话为离线 Markdown 知识库')">批量导出 Markdown</button>
+            </div>
+          </div>
+
+          <div class="explorer-layout">
+            <div class="pane">
+              <div class="pane-head">
+                <input class="input" id="session-search" placeholder="全文检索标题、项目、代码或报错..." oninput="renderSessions()" />
+                <div style="display:flex; gap:4px; flex-wrap:wrap;" id="tool-filter-bar">
+                  <button class="seg-btn active" onclick="setFilter('all', this)">全部</button>
+                  <button class="seg-btn" onclick="setFilter('antigravity', this)">Antigravity</button>
+                  <button class="seg-btn" onclick="setFilter('cursor', this)">Cursor</button>
+                  <button class="seg-btn" onclick="setFilter('opencode', this)">OpenCode</button>
+                  <button class="seg-btn" onclick="setFilter('claude', this)">Claude</button>
+                  <button class="seg-btn" onclick="setFilter('codex', this)">Codex</button>
+                  <button class="seg-btn" onclick="setFilter('deepseek_harness', this)">DS Harness</button>
+                </div>
+              </div>
+              <div class="session-items" id="session-list"></div>
+            </div>
+
+            <div class="pane">
+              <div class="reader-head">
+                <div>
+                  <div style="font-size:14.5px; font-weight:600;" id="reader-title">请选择会话</div>
+                  <div style="font-size:11.5px; color:var(--text-muted); margin-top:2px;" id="reader-meta"></div>
+                </div>
+                <div class="header-actions">
+                  <button class="btn btn-secondary btn-sm" onclick="toggleThinking()">切换思维链</button>
+                  <button class="btn btn-secondary btn-sm" onclick="showToast('已导出单文件 Markdown（已自动脱敏）')">导出 MD</button>
+                  <button class="btn btn-primary btn-sm" onclick="showToast('已打包便携离线工程包 (.zip)')">提取工程包</button>
+                </div>
+              </div>
+              <div class="reader-body" id="reader-body"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 4: SOURCES & CUSTOM HOT BACKUP -->
+        <section class="view" id="view-agents">
+          <div class="page-header">
+            <div>
+              <div class="page-title">数据源适配器与自定义目录热备份</div>
+              <div class="page-desc">内置 12 类主流 AI IDE / CLI / Harness 原生适配，支持添加任意本机目录免锁热备</div>
+            </div>
+            <div class="header-actions">
+              <button class="btn btn-secondary" onclick="showToast('已打开自定义 YAML 插件导入向导')">导入 YAML 规则</button>
+            </div>
+          </div>
+
+          <div class="grid-3">
+            <div class="sub-card"><div class="sf-row"><strong>Antigravity</strong><div class="switch on" onclick="this.classList.toggle('on')"></div></div><div class="mono" style="color:var(--text-muted); font-size:11px;">~/.gemini/antigravity/</div><div style="font-size:11.5px; color:var(--text-secondary);">已探测 · 340 会话 · SQLite WAL</div></div>
+            <div class="sub-card"><div class="sf-row"><strong>Cursor</strong><div class="switch on" onclick="this.classList.toggle('on')"></div></div><div class="mono" style="color:var(--text-muted); font-size:11px;">%APPDATA%\Cursor\User\</div><div style="font-size:11.5px; color:var(--text-secondary);">已探测 · 96 会话 · state.vscdb</div></div>
+            <div class="sub-card"><div class="sf-row"><strong>OpenCode</strong><div class="switch on" onclick="this.classList.toggle('on')"></div></div><div class="mono" style="color:var(--text-muted); font-size:11px;">~/.local/share/opencode/</div><div style="font-size:11.5px; color:var(--text-secondary);">已探测 · 60 会话 · opencode.db</div></div>
+            <div class="sub-card"><div class="sf-row"><strong>Claude Code</strong><div class="switch on" onclick="this.classList.toggle('on')"></div></div><div class="mono" style="color:var(--text-muted); font-size:11px;">~/.claude/</div><div style="font-size:11.5px; color:var(--text-secondary);">已探测 · 68 会话 · JSONL</div></div>
+            <div class="sub-card"><div class="sf-row"><strong>OpenAI Codex</strong><div class="switch on" onclick="this.classList.toggle('on')"></div></div><div class="mono" style="color:var(--text-muted); font-size:11px;">~/.codex/</div><div style="font-size:11.5px; color:var(--text-secondary);">已探测 · 42 会话 · JSONL</div></div>
+            <div class="sub-card"><div class="sf-row"><strong>VS Code (Copilot / Cline)</strong><div class="switch on" onclick="this.classList.toggle('on')"></div></div><div class="mono" style="color:var(--text-muted); font-size:11px;">%APPDATA%\Code\User\</div><div style="font-size:11.5px; color:var(--text-secondary);">已探测 · 29 会话 · vscdb/JSON</div></div>
+            <div class="sub-card"><div class="sf-row"><strong>WorkBuddy</strong><div class="switch on" onclick="this.classList.toggle('on')"></div></div><div class="mono" style="color:var(--text-muted); font-size:11px;">~/.workbuddy/</div><div style="font-size:11.5px; color:var(--text-secondary);">已探测 · 31 会话 · Blobs</div></div>
+            <div class="sub-card"><div class="sf-row"><strong>CodeBuddy</strong><div class="switch on" onclick="this.classList.toggle('on')"></div></div><div class="mono" style="color:var(--text-muted); font-size:11px;">~/.codebuddy/</div><div style="font-size:11.5px; color:var(--text-secondary);">已探测 · 18 会话 · Sessions</div></div>
+            <div class="sub-card"><div class="sf-row"><strong>Trae / MiniCode / DeepSeek Harness</strong><div class="switch" onclick="this.classList.toggle('on'); showToast('已切换待接入适配器监听状态')"></div></div><div class="mono" style="color:var(--text-muted); font-size:11px;">~/.mini-code · ~/.dsh · Trae</div><div style="font-size:11.5px; color:var(--text-muted);">未检测到安装 · 开启后自动发现</div></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <div class="card-title">自定义指定目录热备份</div>
+                <div class="card-sub">支持任意本机目录，自动嗅探 SQLite WAL 热拷贝与普通文件免锁共享读</div>
+              </div>
+              <span class="badge badge-ok">热备引擎运行中</span>
+            </div>
+            <div style="display:flex; gap:8px; margin-bottom:12px;">
+              <input class="input mono" id="custom-dir-input" style="flex:1;" placeholder="输入任意本地目录，例如：D:\projects\my-harness\.dsh" />
+              <select class="input" id="custom-dir-mode" style="width:200px;">
+                <option value="实时变更热备 (防抖30s)">实时变更热备 (防抖30s)</option>
+                <option value="仅跟随定时同步">仅跟随定时同步</option>
+                <option value="实时热备 + 定时双保险">实时热备 + 定时双保险</option>
+              </select>
+              <button class="btn btn-primary" onclick="addCustomDir()">添加热备目录</button>
+            </div>
+            <div id="custom-dir-list" style="display:flex; flex-direction:column; gap:8px;">
+              <div class="row-card">
+                <div>
+                  <div class="mono" style="font-weight:600;">D:\finally2026\hajimi-chatbackup\docs</div>
+                  <div style="font-size:11.5px; color:var(--text-muted); margin-top:2px;">实时热备 + 定时双保险 · 免锁共享读</div>
+                </div>
+                <div class="switch on" onclick="this.classList.toggle('on')"></div>
+              </div>
+              <div class="row-card">
+                <div>
+                  <div class="mono" style="font-weight:600;">D:\workspace\deepseek-harness\.dsh\sessions</div>
+                  <div style="font-size:11.5px; color:var(--text-muted); margin-top:2px;">实时变更热备 (防抖30s) · Zstd-JSONL 自动解析</div>
+                </div>
+                <div class="switch on" onclick="this.classList.toggle('on')"></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 5: TARGETS & SCHEDULE -->
+        <section class="view" id="view-targets">
+          <div class="page-header">
+            <div>
+              <div class="page-title">多端同步目标、定时调度与安全策略</div>
+              <div class="page-desc">通过 OpenDAL 并行加密同步至多端存储，支持实时防抖与 Cron 定时同步</div>
+            </div>
+            <button class="btn btn-primary" onclick="showToast('已打开新增存储目标配置')">添加存储目标</button>
+          </div>
+
+          <div class="grid-2-eq">
+            <div class="card" style="display:flex; flex-direction:column; gap:10px;">
+              <div class="card-header" style="margin-bottom:2px;"><div class="card-title">3-2-1 同步目标</div><span class="badge badge-ok">并行加密</span></div>
+              <div class="row-card">
+                <div><div style="font-size:13px; font-weight:600;">Cloudflare R2 / S3</div><div class="mono" style="color:var(--text-muted); font-size:11px;">s3://ai-dev-vault/workstation-01</div></div>
+                <div style="display:flex; gap:8px; align-items:center;"><button class="btn btn-secondary btn-sm" onclick="showToast('R2 连接正常，延迟 39ms')">测试</button><div class="switch on" onclick="this.classList.toggle('on')"></div></div>
+              </div>
+              <div class="row-card">
+                <div><div style="font-size:13px; font-weight:600;">群晖 NAS (WebDAV)</div><div class="mono" style="color:var(--text-muted); font-size:11px;">https://nas.local:5006/backups/ai-vault</div></div>
+                <div style="display:flex; gap:8px; align-items:center;"><button class="btn btn-secondary btn-sm" onclick="showToast('NAS WebDAV 连接正常')">测试</button><div class="switch on" onclick="this.classList.toggle('on')"></div></div>
+              </div>
+              <div class="row-card">
+                <div><div style="font-size:13px; font-weight:600;">外置移动固态硬盘（插盘自动冷备）</div><div class="mono" style="color:var(--text-muted); font-size:11px;">F:\AI-Dev-Cold-Vault</div></div>
+                <div class="switch on" onclick="this.classList.toggle('on')"></div>
+              </div>
+            </div>
+
+            <div class="card" style="display:flex; flex-direction:column; gap:10px;">
+              <div class="card-header" style="margin-bottom:2px;"><div class="card-title">零知识加密与敏感脱敏</div></div>
+              <div class="row-card">
+                <div><div style="font-size:13px; font-weight:600;">端到端加密 (Argon2id + AES-256-GCM)</div><div style="font-size:11.5px; color:var(--text-muted);">本地加密后再上传，云端不可读</div></div>
+                <button class="btn btn-secondary btn-sm" onclick="showToast('24 词恢复助记词已复制')">导出密钥</button>
+              </div>
+              <div class="row-card">
+                <div><div style="font-size:13px; font-weight:600;">敏感凭证自动脱敏</div><div style="font-size:11.5px; color:var(--text-muted);">自动屏蔽 API Key / JWT / 私钥</div></div>
+                <div class="switch on" onclick="this.classList.toggle('on')"></div>
+              </div>
+              <div class="sub-card">
+                <div style="font-size:11px; color:var(--text-muted);">脱敏规则预览</div>
+                <div class="mono" style="font-size:11px; color:var(--red); text-decoration:line-through;">ANTHROPIC_API_KEY=sk-ant-api03-8kL2mP9q...</div>
+                <div class="mono" style="font-size:11px; color:var(--green);">ANTHROPIC_API_KEY=[REDACTED:ANTHROPIC_API_KEY]</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title">定时同步与触发调度策略</div>
+              <span class="badge badge-info" id="next-sync-badge">下次定时同步：今天 12:30 (每 30 分钟)</span>
+            </div>
+            <div class="grid-3">
+              <div class="sub-card">
+                <div class="sf-row"><strong>文件变更实时热备</strong><div class="switch on" onclick="this.classList.toggle('on')"></div></div>
+                <select class="input" onchange="showToast('实时防抖间隔已更新')">
+                  <option>防抖静默期：30 秒</option>
+                  <option>防抖静默期：15 秒</option>
+                  <option>防抖静默期：60 秒</option>
+                </select>
+              </div>
+              <div class="sub-card">
+                <div class="sf-row"><strong>固定间隔 / Cron 定时同步</strong><div class="switch on" onclick="this.classList.toggle('on')"></div></div>
+                <select class="input" id="schedule-preset" onchange="updateSchedulePreview()">
+                  <option value="every30m">每 30 分钟增量同步</option>
+                  <option value="every1h">每 1 小时增量同步</option>
+                  <option value="daily23">每日 23:30 定点同步</option>
+                  <option value="custom">自定义 Cron 表达式</option>
+                </select>
+                <input class="input mono" id="cron-input" style="display:none;" value="*/30 * * * *" oninput="updateSchedulePreview()" />
+              </div>
+              <div class="sub-card">
+                <strong>资源与网络保护</strong>
+                <label style="font-size:12px; color:var(--text-secondary); display:flex; gap:6px; align-items:center;"><input type="checkbox" checked /> 电池电量 &lt;20% 暂停上传</label>
+                <label style="font-size:12px; color:var(--text-secondary); display:flex; gap:6px; align-items:center;"><input type="checkbox" checked /> 休眠唤醒后自动补跑任务</label>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 6: DISASTER RECOVERY WIZARD -->
+        <section class="view" id="view-recovery">
+          <div class="page-header">
+            <div>
+              <div class="page-title">坏盘 / 新机灾备恢复向导</div>
+              <div class="page-desc">电脑无法启动或硬盘损坏时，连接任意备份源即可提取工程文档或按需还原各 IDE 环境</div>
+            </div>
+          </div>
+
+          <div class="stepper">
+            <div class="step-box active" id="step-ind-1" onclick="goWizardStep(1)"><div class="step-num">1</div><div><div style="font-size:13px; font-weight:600;">连接灾备源与解锁</div><div style="font-size:11px; color:var(--text-muted);">选择云端/NAS/USB 并验证密钥</div></div></div>
+            <div class="step-box" id="step-ind-2" onclick="goWizardStep(2)"><div class="step-num">2</div><div><div style="font-size:13px; font-weight:600;">选择恢复数据源</div><div style="font-size:11px; color:var(--text-muted);">勾选需要恢复的工具与目录</div></div></div>
+            <div class="step-box" id="step-ind-3" onclick="goWizardStep(3)"><div class="step-num">3</div><div><div style="font-size:13px; font-weight:600;">执行提取或原生还原</div><div style="font-size:11px; color:var(--text-muted);">离线文档提取 / 路径重写</div></div></div>
+          </div>
+
+          <div class="card wizard-pane active" id="wizard-step-1">
+            <div class="card-title">步骤 1：选择灾备仓库位置并输入恢复密钥</div>
+            <div class="grid-2-eq">
+              <div><label style="font-size:12px; color:var(--text-muted); display:block; margin-bottom:6px;">备份源</label><select class="input" style="width:100%;"><option>Cloudflare R2 / S3 (s3://ai-dev-vault/workstation-01)</option><option>群晖 NAS WebDAV</option><option>本地外置硬盘目录...</option></select></div>
+              <div><label style="font-size:12px; color:var(--text-muted); display:block; margin-bottom:6px;">恢复口令 / 24 词助记词</label><input class="input" type="password" value="correct-horse-battery-staple" style="width:100%;" /></div>
+            </div>
+            <div style="display:flex; justify-content:flex-end;"><button class="btn btn-primary" onclick="goWizardStep(2); showToast('密钥验证成功，已解密快照清单')">解锁并拉取快照</button></div>
+          </div>
+
+          <div class="card wizard-pane" id="wizard-step-2">
+            <div class="card-header" style="margin-bottom:4px;"><div class="card-title">步骤 2：勾选要恢复的数据源</div><span class="badge badge-ok">SHA-256 校验通过</span></div>
+            <div class="tool-check-grid">
+              <label class="tool-check"><input type="checkbox" checked /> Antigravity (340)</label>
+              <label class="tool-check"><input type="checkbox" checked /> Cursor (96)</label>
+              <label class="tool-check"><input type="checkbox" checked /> OpenCode (60)</label>
+              <label class="tool-check"><input type="checkbox" checked /> Claude Code (68)</label>
+              <label class="tool-check"><input type="checkbox" checked /> OpenAI Codex (42)</label>
+              <label class="tool-check"><input type="checkbox" checked /> VS Code / WorkBuddy / Harness</label>
+            </div>
+            <div style="display:flex; justify-content:space-between;"><button class="btn btn-secondary" onclick="goWizardStep(1)">上一步</button><button class="btn btn-primary" onclick="goWizardStep(3)">下一步</button></div>
+          </div>
+
+          <div class="card wizard-pane" id="wizard-step-3">
+            <div class="card-title">步骤 3：选择恢复模式</div>
+            <div class="grid-2-eq">
+              <div class="mode-card selected" id="mode-extract" onclick="selectMode('extract')">
+                <div style="font-size:13.5px; font-weight:600; margin-bottom:4px;">模式 A：离线提取工程文档（免装原 IDE）</div>
+                <div style="font-size:12px; color:var(--text-muted); line-height:1.6;">解码为结构化 Markdown + 离线 HTML 检索站 + Artifacts 目录。</div>
+              </div>
+              <div class="mode-card" id="mode-native" onclick="selectMode('native')">
+                <div style="font-size:13.5px; font-weight:600; margin-bottom:4px;">模式 B：完整还原至新机本地目录</div>
+                <div style="font-size:12px; color:var(--text-muted); line-height:1.6;">还原原始数据库与目录，并自动执行跨机工作区路径重写。</div>
+              </div>
+            </div>
+            <div id="path-rewrite-box" style="display:none;" class="sub-card">
+              <div style="font-size:12px; font-weight:600;">跨机工作区路径重写映射</div>
+              <div style="display:grid; grid-template-columns:1fr 24px 1fr; gap:8px; align-items:center;">
+                <input class="input mono" value="d:\finally2026\" />
+                <div style="text-align:center; color:var(--text-muted);">→</div>
+                <input class="input mono" value="e:\new-workspace\" />
+              </div>
+            </div>
+            <div style="display:flex; justify-content:space-between;"><button class="btn btn-secondary" onclick="goWizardStep(2)">上一步</button><button class="btn btn-accent" onclick="executeRecovery()">开始执行恢复</button></div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    // Theme toggle
+    function toggleTheme() {
+      const root = document.documentElement;
+      const isDark = root.getAttribute('data-theme') === 'dark';
+      root.setAttribute('data-theme', isDark ? 'light' : 'dark');
+      document.getElementById('theme-toggle').textContent = isDark ? '深色模式' : '浅色模式';
+    }
+
+    // Navigation
+    document.querySelectorAll('.nav-item').forEach(item => {
+      item.addEventListener('click', () => {
+        document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+        document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+        item.classList.add('active');
+        document.getElementById('view-' + item.dataset.view).classList.add('active');
+      });
+    });
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.add('show');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => t.classList.remove('show'), 3000);
+    }
+
+    // Usage & Billing Analytics
+    let usageRange = '30d';
+    let dotMode = 'weekly';
+
+    function setUsageRange(r, el) {
+      usageRange = r;
+      el.parentElement.querySelectorAll('.seg-btn').forEach(b => b.classList.remove('active'));
+      el.classList.add('active');
+      renderAnalytics();
+    }
+
+    function setDotMode(m, el) {
+      dotMode = m;
+      el.parentElement.querySelectorAll('.seg-btn').forEach(b => b.classList.remove('active'));
+      el.classList.add('active');
+      renderDotMatrix();
+    }
+
+    function togglePricingBox() {
+      const box = document.getElementById('pricing-editor');
+      box.style.display = box.style.display === 'none' ? 'block' : 'none';
+    }
+
+    function renderDotMatrix() {
+      const cols = 42, rows = 7;
+      const base = [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,1,1,0,0,2,1,1,3,2,3,2,1,1,2,3,7,2,3,3];
+      let html = '';
+      for (let c = 0; c < cols; c++) {
+        let h = base[c] || 0;
+        if (dotMode === 'daily') h = c > 18 ? ((c * 3) % 7) : 0;
+        if (dotMode === 'cumulative') h = c < 18 ? 0 : Math.min(rows, Math.ceil((c - 17) / 3.5));
+        const val = (h * 1.85 + 0.4).toFixed(1);
+        let dots = '';
+        for (let r = 1; r <= rows; r++) dots += `<div class="dm-dot ${r <= h ? 'on' : ''}"></div>`;
+        html += `<div class="dm-col" onmouseenter="document.getElementById('dot-hover-info').textContent='周期 #${c+1} (${dotMode})：${h > 0 ? val + 'M tokens' : '0 tokens'}'">${dots}</div>`;
+      }
+      document.getElementById('dot-matrix').innerHTML = html;
+    }
+
+    function renderHourBars() {
+      const hourly = [2.4,1.8,0.9,0.4,0.2,0.1,0.3,0.8,1.9,3.2,3.8,2.9,1.6,2.8,3.6,4.1,3.9,2.7,2.2,3.4,4.2,4.6,4.8,3.5];
+      document.getElementById('hour-bars').innerHTML = hourly.map((v, hr) => {
+        const px = Math.max(4, Math.round((v / 5.0) * 96));
+        const hh = String(hr).padStart(2, '0');
+        return `<div class="hour-col"><div class="hour-bar" style="height:${px}px;" onmouseenter="document.getElementById('hour-hover-info').textContent='时段 ${hh}:00 - ${hh}:59 · 累计 ${v.toFixed(2)}M tokens · 活跃度 ${Math.round(v/5*100)}%'"></div><div class="hour-lbl">${hr % 3 === 0 ? hh : ''}</div></div>`;
+      }).join('');
+    }
+
+    function toggleRankDetail(idx) {
+      document.getElementById('rank-detail-' + idx).classList.toggle('open');
+    }
+
+    function renderAnalytics() {
+      const currency = document.getElementById('usage-currency').value;
+      const dim = document.getElementById('usage-dim').value;
+      const rate = currency === 'CNY' ? 7.25 : 1;
+      const sym = currency === 'CNY' ? '¥' : '$';
+      const mul = usageRange === '7d' ? 0.28 : (usageRange === '30d' ? 1 : 2.65);
+
+      const pGemIn = parseFloat(document.getElementById('p-gemini-in').value) || 1.25;
+      const pGemOut = parseFloat(document.getElementById('p-gemini-out').value) || 5.0;
+      const pClaIn = parseFloat(document.getElementById('p-claude-in').value) || 3.0;
+      const pClaOut = parseFloat(document.getElementById('p-claude-out').value) || 15.0;
+      const pCodIn = parseFloat(document.getElementById('p-codex-in').value) || 2.5;
+      const pCodOut = parseFloat(document.getElementById('p-codex-out').value) || 10.0;
+      const pDsIn = parseFloat(document.getElementById('p-ds-in').value) || 0.55;
+      const pDsOut = parseFloat(document.getElementById('p-ds-out').value) || 2.19;
+
+      const models = [
+        { m: 'gemini-3.1-pro / neon', tools: 'Antigravity, OpenCode', i: 16.4, c: 12.1, o: 4.1, pct: 46, pIn: pGemIn, pOut: pGemOut },
+        { m: 'claude-sonnet-4 / opus-4', tools: 'Claude Code, Cursor, VSCode', i: 11.2, c: 8.6, o: 2.5, pct: 29, pIn: pClaIn, pOut: pClaOut },
+        { m: 'gpt-5-codex / o3-mini', tools: 'Codex, Cursor', i: 6.1, c: 4.2, o: 1.4, pct: 14, pIn: pCodIn, pOut: pCodOut },
+        { m: 'deepseek-r1 / v3', tools: 'DeepSeek Harness, MiniCode, Trae', i: 5.7, c: 3.4, o: 1.2, pct: 11, pIn: pDsIn, pOut: pDsOut }
+      ];
+
+      let totalUsd = 0, cacheSavedUsd = 0;
+      models.forEach(x => {
+        const uncached = Math.max(0, x.i - x.c) * mul;
+        const cached = x.c * mul;
+        const outT = x.o * mul;
+        x.costUsd = uncached * x.pIn + cached * (x.pIn * 0.15) + outT * x.pOut;
+        cacheSavedUsd += cached * (x.pIn * 0.85);
+        totalUsd += x.costUsd;
+      });
+
+      const subBaseUsd = 40 * (usageRange === '7d' ? 0.25 : (usageRange === '30d' ? 1 : 3));
+      const roi = (totalUsd / subBaseUsd).toFixed(2);
+      const netSaved = ((totalUsd - subBaseUsd) * rate).toFixed(2);
+      const budgetPct = Math.min(100, Math.round((totalUsd / 150) * 100));
+
+      document.getElementById('kpi-total-tokens').textContent = (48.62 * mul).toFixed(2) + ' M';
+      document.getElementById('kpi-peak-tokens').textContent = (7.4 * (usageRange === 'all' ? 1.4 : 1)).toFixed(2) + ' M';
+      document.getElementById('kpi-cost').textContent = sym + (totalUsd * rate).toFixed(2);
+      document.getElementById('kpi-cost-cny').textContent = currency === 'USD'
+        ? `约 ¥${(totalUsd * 7.25).toFixed(2)} · 精确提取 91%`
+        : `约 $${totalUsd.toFixed(2)} · 汇率 7.25`;
+      document.getElementById('kpi-cache-saved').textContent = '-' + sym + (cacheSavedUsd * rate).toFixed(2);
+      document.getElementById('kpi-cache-tokens').textContent = `Cache Read ${(28.3 * mul).toFixed(1)}M Tokens`;
+      document.getElementById('kpi-roi').textContent = roi + 'x';
+      document.getElementById('kpi-roi-sub').textContent = totalUsd >= subBaseUsd ? `相比纯 API 净省 ${sym}${netSaved}` : '当前用量按量 API 更优';
+      document.getElementById('budget-tag').textContent = `月预算 ($150) 已用 ${budgetPct}%`;
+
+      const dimLegends = {
+        feature: [
+          { n: '子智能体', p: '57.4%', c: '#d97757' },
+          { n: '主对话聊天', p: '39.7%', c: '#5c7c99' },
+          { n: '智能体创建的会话', p: '2.8%', c: '#5e8b6a' },
+          { n: '自动审核', p: '<0.1%', c: '#b87d2e' },
+          { n: '会话标题', p: '<0.1%', c: '#8b6b8e' },
+          { n: '会话描述', p: '<0.1%', c: '#4f8a8b' }
+        ],
+        model: [
+          { n: 'Gemini 3.1 Pro', p: '46.0%', c: '#d97757' },
+          { n: 'Claude Sonnet / Opus', p: '29.0%', c: '#5c7c99' },
+          { n: 'GPT-5 Codex', p: '14.0%', c: '#5e8b6a' },
+          { n: 'DeepSeek R1 / V3', p: '11.0%', c: '#b87d2e' }
+        ],
+        tool: [
+          { n: 'Antigravity', p: '52.0%', c: '#d97757' },
+          { n: 'Cursor', p: '19.0%', c: '#5c7c99' },
+          { n: 'Claude Code', p: '13.0%', c: '#5e8b6a' },
+          { n: 'OpenCode / Codex', p: '10.0%', c: '#b87d2e' },
+          { n: 'WorkBuddy / 其他', p: '6.0%', c: '#8b6b8e' }
+        ],
+        project: [
+          { n: 'hajimi-chatbackup', p: '38.0%', c: '#d97757' },
+          { n: 'mall-system', p: '27.0%', c: '#5c7c99' },
+          { n: 'billing-core', p: '19.0%', c: '#5e8b6a' },
+          { n: 'gateway-rs / infra', p: '16.0%', c: '#b87d2e' }
+        ]
+      };
+      document.getElementById('dim-legend-grid').innerHTML = dimLegends[dim].map(it => `
+        <div class="dim-legend-item">
+          <div class="dim-bar" style="background:${it.c};"></div>
+          <div><div class="dim-name">${it.n}</div><div class="dim-pct">${it.p}</div></div>
+        </div>
+      `).join('');
+
+      const days = [
+        { d: '11-22', a: 0.6, b: 0.4, c: 0.1 },
+        { d: '11-23', a: 0.9, b: 0.5, c: 0.1 },
+        { d: '11-24', a: 0.4, b: 0.3, c: 0.1 },
+        { d: '11-25', a: 1.4, b: 0.9, c: 0.2 },
+        { d: '11-26', a: 4.2, b: 2.6, c: 0.6 },
+        { d: '11-27', a: 1.5, b: 0.9, c: 0.2 },
+        { d: '11-28', a: 1.1, b: 0.7, c: 0.2 }
+      ];
+      const c1 = dimLegends[dim][0].c, c2 = dimLegends[dim][1].c, c3 = dimLegends[dim][2].c;
+      document.getElementById('daily-chart').innerHTML = days.map(x => {
+        const tot = ((x.a + x.b + x.c) * mul).toFixed(2);
+        const dayCost = ((tot / 48.62) * totalUsd * rate * 5.2).toFixed(2);
+        return `<div class="chart-col"><div class="chart-stack" onmouseenter="document.getElementById('chart-hover-info').textContent='${x.d} · ${tot}M tokens · 评估 ${sym}${dayCost}'"><div style="height:${Math.round(x.a*16)}px; background:${c1};"></div><div style="height:${Math.round(x.b*16)}px; background:${c2};"></div><div style="height:${Math.round(x.c*16)}px; background:${c3};"></div></div><div class="chart-lbl">${x.d}</div></div>`;
+      }).join('');
+
+      const ranks = [
+        { title: '01 继续推进，全栈灾备引擎架构与原型设计', tool: 'Antigravity', dur: '4h 45m', pct: '38.40%', tok: 14.2, sub: '主对话 5.6M + 子智能体 8.1M + 产物生成 0.5M · 模型：Gemini 3.1 Pro' },
+        { title: '评估多商户商城高并发扣减方案并重构', tool: 'Cursor', dur: '2h 18m', pct: '17.44%', tok: 6.8, sub: 'Composer 多文件编辑 4.9M + Chat 1.9M · 模型：Claude Sonnet 4' },
+        { title: 'Rust OpenDAL S3/WebDAV 断点续传重构', tool: 'Claude Code', dur: '1h 32m', pct: '11.20%', tok: 4.3, sub: '工具调用与单测循环 3.1M + 规划 1.2M · 模型：Claude Sonnet 4' },
+        { title: 'DeepSeek Harness 自动化压测与尾延迟排查', tool: 'DeepSeek Harness', dur: '1h 05m', pct: '7.49%', tok: 2.9, sub: 'Reasoning 思维链 1.7M + 代码补丁 1.2M · 模型：DeepSeek R1' },
+        { title: 'OpenCode SQLite 零拷贝流式解析优化', tool: 'OpenCode', dur: '48m', pct: '4.42%', tok: 1.7, sub: '代码检索 1.1M + 重构 0.6M · 模型：GPT-5 Codex' }
+      ];
+      document.getElementById('session-rank-tbody').innerHTML = ranks.map((r, idx) => `
+        <tr class="rank-row" onclick="toggleRankDetail(${idx})">
+          <td style="color:var(--text-primary); font-weight:500;">▸ ${r.title}</td>
+          <td><span class="badge">${r.tool}</span></td>
+          <td class="mono">${r.dur}</td>
+          <td class="mono">${r.pct}</td>
+          <td class="mono">${(r.tok * mul).toFixed(2)} M</td>
+          <td class="mono" style="color:var(--text-primary); font-weight:600;">${sym}${(r.tok * mul * 2.1 * rate).toFixed(2)}</td>
+        </tr>
+        <tr class="rank-detail" id="rank-detail-${idx}">
+          <td colspan="6" style="padding:10px 18px; font-size:12px; color:var(--text-secondary);">明细拆解：${r.sub}</td>
+        </tr>
+      `).join('');
+
+      document.getElementById('model-usage-tbody').innerHTML = models.map(x => `
+        <tr>
+          <td class="mono" style="color:var(--text-primary); font-weight:600;">${x.m}</td>
+          <td>${x.tools}</td>
+          <td class="mono">${(x.i * mul).toFixed(2)} M</td>
+          <td class="mono" style="color:var(--green);">${(x.c * mul).toFixed(2)} M</td>
+          <td class="mono">${(x.o * mul).toFixed(2)} M</td>
+          <td><span class="mini-bar-track"><span class="mini-bar-fill" style="width:${x.pct}%;"></span></span>${x.pct}%</td>
+          <td class="mono" style="color:var(--text-primary); font-weight:600;">${sym}${(x.costUsd * rate).toFixed(2)}</td>
+        </tr>
+      `).join('');
+
+      renderDotMatrix();
+      renderHourBars();
+    }
+
+    // Backup Simulation
+    function runBackupSimulation() {
+      const box = document.getElementById('backup-progress');
+      const fill = document.getElementById('bp-fill');
+      const stage = document.getElementById('bp-stage');
+      const pct = document.getElementById('bp-pct');
+      const detail = document.getElementById('bp-detail');
+      const btn = document.getElementById('btn-backup-now');
+      btn.disabled = true; box.classList.add('show');
+      const steps = [
+        { p: 25, s: '1/4 SQLite Online Backup API 热快照中...', d: 'Antigravity / Cursor / OpenCode / VS Code 无锁快照' },
+        { p: 55, s: '2/4 增量扫描 JSONL、Blobs 与自定义热备目录...', d: '同步构建 USIR 全文索引与 Token 用量记录' },
+        { p: 82, s: '3/4 SHA-256 去重 + Zstd 压缩 + AES-256-GCM 加密...', d: '增量 9.2 MB → 1.6 MB' },
+        { p: 100, s: '4/4 多端加密同步完成', d: 'SHA-256 块校验全部通过' }
+      ];
+      let i = 0;
+      const timer = setInterval(() => {
+        fill.style.width = steps[i].p + '%'; pct.textContent = steps[i].p + '%';
+        stage.textContent = steps[i].s; detail.textContent = steps[i].d; i++;
+        if (i >= steps.length) {
+          clearInterval(timer); btn.disabled = false;
+          document.getElementById('last-snap-time').textContent = '刚刚';
+          const tr = document.createElement('tr');
+          tr.innerHTML = `<td class="mono">snap_20261128_now</td><td>全 8 端</td><td>刚刚</td><td class="mono">1.6 MB</td><td><span class="badge badge-ok">2/2 已同步</span></td>`;
+          document.getElementById('snapshot-tbody').prepend(tr);
+          showToast('全端增量快照已完成并加密同步');
+          setTimeout(() => box.classList.remove('show'), 2200);
+        }
+      }, 600);
+    }
+
+    // Offline Explorer
+    const sessions = [
+      { id: 'agy:d46f34ee', tool: 'antigravity', label: 'Antigravity', title: '全栈 AI 开发会话灾备平台架构与原型设计', project: 'hajimi-chatbackup', date: '2026-11-28 12:15', size: '4.8 MB',
+        messages: [
+          { role: 'Developer', time: '12:14', text: '增加用量、开发时间段统计与费用评估，UI 改为更专业的极简企业风格。' },
+          { role: 'Antigravity', time: '12:15', thinking: '移除所有装饰性 Emoji 与霓虹色彩，重构为高对比度中性质感界面，内置浅色/深色双主题与单色 SVG 图标。', text: '已完成专业版 UI 重构，完整集成点阵热力图、24 小时开发时段统计、多维用量历史与可展开会话排行。', code: 'enum StorageDriver { SqliteWal, Vscdb, Jsonl, ZstdJsonl, BlobIndex }' }
+        ]
+      },
+      { id: 'cursor:cmp_81a2', tool: 'cursor', label: 'Cursor', title: 'Cursor Composer 重构支付对账微服务', project: 'billing-core', date: '2026-11-28 09:20', size: '3.2 MB',
+        messages: [{ role: 'Developer', time: '09:05', text: '跨 6 个文件重构对账任务状态机。' }, { role: 'Cursor', time: '09:20', text: '已从 globalStorage/state.vscdb 无损提取全部 Composer Diff 与单测记录。' }] },
+      { id: 'opencode:sess_09f3', tool: 'opencode', label: 'OpenCode', title: 'OpenCode SQLite 引擎零拷贝流式读取优化', project: 'hajimi-chatbackup', date: '2026-11-27 22:10', size: '1.5 MB',
+        messages: [{ role: 'Developer', time: '21:55', text: '优化大尺寸 JSONL 解析内存峰值。' }, { role: 'OpenCode', time: '22:10', text: '已从 ~/.local/share/opencode/opencode.db 还原完整重构记录。' }] },
+      { id: 'claude:9c12a8f0', tool: 'claude', label: 'Claude Code', title: 'Rust OpenDAL S3/WebDAV 断点续传重构', project: 'hajimi-chatbackup', date: '2026-11-27 21:14', size: '1.9 MB',
+        messages: [{ role: 'Developer', time: '21:05', text: '实现基于块指纹的幂等续传。' }, { role: 'Claude Code', time: '21:14', text: '已完成 OpenDAL 幂等块上传逻辑。' }] },
+      { id: 'codex:4f71b2c9', tool: 'codex', label: 'Codex', title: 'Windows MSI 与 macOS DMG 交叉编译工作流', project: 'release-ci', date: '2026-11-26 16:40', size: '1.2 MB',
+        messages: [{ role: 'Developer', time: '16:30', text: '编写 Tauri v2 自动化打包 CI。' }, { role: 'Codex', time: '16:40', text: '已生成带签名的 GitHub Actions 配置。' }] },
+      { id: 'dsh:77a1', tool: 'deepseek_harness', label: 'DS Harness', title: 'DeepSeek Harness 异步线程池尾延迟排查', project: 'gateway-rs', date: '2026-11-26 19:30', size: '2.1 MB',
+        messages: [{ role: 'Developer', time: '19:10', text: '排查 10k 并发下 P99 延迟毛刺。' }, { role: 'DeepSeek Harness', time: '19:30', text: '从 .jsonl.zstd 提取：同步文件 IO 阻塞 Tokio worker，迁移至 spawn_blocking 后 P99 降至 14ms。' }] }
+    ];
+
+    let currentFilter = 'all', selectedSessionId = sessions[0].id, showThinking = true;
+    function setFilter(tool, el) {
+      currentFilter = tool;
+      el.parentElement.querySelectorAll('.seg-btn').forEach(b => b.classList.remove('active'));
+      el.classList.add('active');
+      renderSessions();
+    }
+    function selectSession(id) { selectedSessionId = id; renderSessions(); }
+    function toggleThinking() { showThinking = !showThinking; renderReader(); }
+    function renderSessions() {
+      const q = (document.getElementById('session-search').value || '').toLowerCase();
+      const filtered = sessions.filter(s => (currentFilter === 'all' || s.tool === currentFilter) && (!q || s.title.toLowerCase().includes(q) || s.project.toLowerCase().includes(q)));
+      document.getElementById('session-list').innerHTML = filtered.map(s => `
+        <div class="session-item ${s.id === selectedSessionId ? 'active' : ''}" onclick="selectSession('${s.id}')">
+          <div style="display:flex; justify-content:space-between; align-items:center;"><span class="badge">${s.label}</span><span class="mono" style="font-size:11px; color:var(--text-muted);">${s.size}</span></div>
+          <div style="font-size:13px; font-weight:600; margin:5px 0 3px; color:var(--text-primary);">${s.title}</div>
+          <div style="font-size:11px; color:var(--text-muted); display:flex; justify-content:space-between;"><span class="mono">${s.project}</span><span>${s.date}</span></div>
+        </div>
+      `).join('');
+      renderReader();
+    }
+    function renderReader() {
+      const s = sessions.find(x => x.id === selectedSessionId) || sessions[0];
+      document.getElementById('reader-title').textContent = s.title;
+      document.getElementById('reader-meta').textContent = `${s.label} · ${s.id} · ${s.project} · ${s.date}`;
+      document.getElementById('reader-body').innerHTML = s.messages.map(m => `
+        <div class="msg-box ${m.role === 'Developer' ? 'msg-user' : ''}">
+          <div style="font-size:11.5px; font-weight:600; color:var(--text-muted); margin-bottom:6px; display:flex; justify-content:space-between;"><span>${m.role}</span><span class="mono">${m.time}</span></div>
+          ${m.thinking && showThinking ? `<div class="thinking-box">${m.thinking}</div>` : ''}
+          <div>${m.text}</div>
+          ${m.code ? `<pre class="code-block">${m.code}</pre>` : ''}
+        </div>
+      `).join('');
+    }
+
+    function addCustomDir() {
+      const input = document.getElementById('custom-dir-input');
+      const mode = document.getElementById('custom-dir-mode').value;
+      const path = input.value.trim();
+      if (!path) { showToast('请输入需要热备份的本地目录路径'); return; }
+      const div = document.createElement('div');
+      div.className = 'row-card';
+      div.innerHTML = `<div><div class="mono" style="font-weight:600;">${path}</div><div style="font-size:11.5px; color:var(--text-muted); margin-top:2px;">${mode} · 免锁热备</div></div><div class="switch on" onclick="this.classList.toggle('on')"></div>`;
+      document.getElementById('custom-dir-list').prepend(div);
+      input.value = ''; showToast('已添加自定义热备目录：' + path);
+    }
+
+    function updateSchedulePreview() {
+      const p = document.getElementById('schedule-preset').value;
+      const ci = document.getElementById('cron-input');
+      ci.style.display = p === 'custom' ? 'block' : 'none';
+      const map = { every30m: '下次定时同步：今天 12:30 (每 30 分钟)', every1h: '下次定时同步：今天 13:00 (每 1 小时)', daily23: '下次定时同步：今天 23:30 (每日定点)', custom: '自定义 Cron：' + (ci.value || '*/30 * * * *') };
+      document.getElementById('next-sync-badge').textContent = map[p];
+    }
+
+    let selectedMode = 'extract';
+    function goWizardStep(step) {
+      [1,2,3].forEach(n => {
+        document.getElementById('step-ind-' + n).classList.toggle('active', n === step);
+        document.getElementById('wizard-step-' + n).classList.toggle('active', n === step);
+      });
+    }
+    function selectMode(m) {
+      selectedMode = m;
+      document.getElementById('mode-extract').classList.toggle('selected', m === 'extract');
+      document.getElementById('mode-native').classList.toggle('selected', m === 'native');
+      document.getElementById('path-rewrite-box').style.display = m === 'native' ? 'block' : 'none';
+    }
+    function executeRecovery() {
+      showToast(selectedMode === 'extract' ? '离线工程文档提取完成' : '多端原生还原与路径重写完成');
+    }
+
+    renderAnalytics();
+    renderSessions();
+  </script>
+</body>
+</html>
