@@ -251,3 +251,42 @@ tr:last-child td { border-bottom: none; }
   padding: 10px 16px; border-radius: var(--radius); font-size: 12.5px; font-weight: 500;
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.18); z-index: 100;
 }
+
+/* Floating Chart Tooltip (Claude Editorial Style) */
+.chart-tooltip {
+  position: fixed;
+  pointer-events: none;
+  z-index: 999;
+  background: var(--primary-btn);
+  color: var(--primary-btn-text);
+  padding: 8px 12px;
+  border-radius: 8px;
+  font-size: 12px;
+  line-height: 1.5;
+  box-shadow: 0 8px 24px rgba(20, 20, 19, 0.22);
+  min-width: 150px;
+  max-width: 260px;
+  transform: translate(-50%, calc(-100% - 12px));
+  transition: opacity 0.08s ease;
+}
+.chart-tooltip-title {
+  font-weight: 600;
+  margin-bottom: 3px;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  opacity: 0.92;
+}
+.chart-tooltip-val {
+  font-weight: 700;
+  font-size: 13.5px;
+  color: var(--accent);
+}
+.chart-tooltip-sub {
+  font-size: 11px;
+  opacity: 0.8;
+  margin-top: 2px;
+}
+
+.chart-stack:hover { filter: brightness(1.08); transform: scaleY(1.02); transform-origin: bottom; transition: all 0.12s; }
+.dm-col:hover .dm-dot.on { transform: scale(1.22); transition: transform 0.1s; }
+.dm-col:hover .dm-dot:not(.on) { background: var(--border-strong); }

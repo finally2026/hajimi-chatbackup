@@ -81,6 +81,20 @@ export default function App() {
   const [openRankIdx, setOpenRankIdx] = useState<number | null>(null);
   const [hoverHourInfo, setHoverHourInfo] = useState("悬停小时柱查看该时段 Token 活跃度");
   const [hoverDotInfo, setHoverDotInfo] = useState("近 42 周活动热力点阵 · 悬停查看周期明细");
+  const [tooltip, setTooltip] = useState<{
+    x: number;
+    y: number;
+    title: string;
+    value: string;
+    sub?: string;
+  } | null>(null);
+
+  const showTip = (e: React.MouseEvent, title: string, value: string, sub?: string) => {
+    const x = Math.min(window.innerWidth - 135, Math.max(135, e.clientX));
+    const y = Math.max(90, e.clientY);
+    setTooltip({ x, y, title, value, sub });
+  };
+  const hideTip = () => setTooltip(null);
 
   const [searchQ, setSearchQ] = useState("");
   const [toolFilter, setToolFilter] = useState("all");
@@ -454,11 +468,20 @@ export default function App() {
                 </div>
               </div>
               <div className="dot-matrix-wrap">
-                <div className="dot-matrix">
+                <div className="dot-matrix" onMouseLeave={hideTip}>
                   {(analytics?.dot_matrix ?? Array(42).fill(0)).map((lvl, idx) => {
                     const h = dotMode === "cumulative" ? Math.min(7, Math.ceil((idx + 1) / 6)) : lvl;
+                    const estTok = h > 0 ? ((h / 7) * (analytics?.peak_day_tokens_m ?? 10)).toFixed(2) : "0.00";
+                    const modeLbl = dotMode === "daily" ? "每天" : dotMode === "weekly" ? "每周" : "累计";
                     return (
-                      <div key={idx} className="dm-col" onMouseEnter={() => setHoverDotInfo(`第 ${idx + 1} 周期 (${dotMode}) · 活跃等级 ${h}/7`)}>
+                      <div
+                        key={idx}
+                        className="dm-col"
+                        onMouseMove={(e) => {
+                          setHoverDotInfo(`第 ${idx + 1} 周期 (${modeLbl}) · 活跃等级 ${h}/7 · 约 ${estTok}M tokens`);
+                          showTip(e, `第 ${idx + 1} 周期 (${modeLbl})`, `${estTok} M tokens`, `活跃等级 ${h} / 7`);
+                        }}
+                      >
                         {[1, 2, 3, 4, 5, 6, 7].map((r) => <div key={r} className={`dm-dot ${r <= h ? "on" : ""}`} />)}
                       </div>
                     );
@@ -480,13 +503,25 @@ export default function App() {
                     <option value="tool">按工具/界面</option>
                   </select>
                 </div>
-                <div className="chart-bars">
+                <div className="chart-bars" onMouseLeave={hideTip}>
                   {(analytics?.daily_history ?? []).map((pt) => {
                     const max = Math.max(...(analytics?.daily_history.map((d) => d.total_m) ?? [1]), 0.5);
                     const scale = 120 / max;
+                    const dayCost = ((pt.total_m / Math.max(analytics?.total_tokens_m ?? 1, 0.1)) * (analytics?.total_cost_usd ?? 0) * rate).toFixed(2);
                     return (
-                      <div key={pt.date} className="chart-col">
-                        <div className="chart-stack" title={`${pt.date}: ${pt.total_m.toFixed(2)}M tokens`}>
+                      <div
+                        key={pt.date}
+                        className="chart-col"
+                        onMouseMove={(e) =>
+                          showTip(
+                            e,
+                            `日期 ${pt.date}`,
+                            `${pt.total_m.toFixed(2)} M tokens`,
+                            `${legends[0].n} ${pt.primary_m.toFixed(2)}M · ${legends[1].n} ${pt.secondary_m.toFixed(2)}M · 约 ${sym}${dayCost}`
+                          )
+                        }
+                      >
+                        <div className="chart-stack">
                           <div style={{ height: Math.max(2, pt.primary_m * scale), background: legends[0].c }} />
                           <div style={{ height: Math.max(1, pt.secondary_m * scale), background: legends[1].c }} />
                           <div style={{ height: Math.max(1, pt.tertiary_m * scale), background: legends[2].c }} />
@@ -508,15 +543,23 @@ export default function App() {
 
               <div className="card">
                 <div className="card-header"><div><div className="card-title">开发时间段统计（24 小时）</div><div className="card-sub">{hoverHourInfo}</div></div></div>
-                <div className="hour-bars">
+                <div className="hour-bars" onMouseLeave={hideTip}>
                   {(analytics?.hourly_tokens_m ?? Array(24).fill(0)).map((v, hr) => {
                     const max = Math.max(...(analytics?.hourly_tokens_m ?? [1]), 0.1);
+                    const totalH = (analytics?.hourly_tokens_m ?? []).reduce((a, b) => a + b, 0) || 1;
+                    const pct = ((v / totalH) * 100).toFixed(1);
                     const px = Math.max(3, Math.round((v / max) * 96));
                     const hh = String(hr).padStart(2, "0");
                     return (
-                      <div key={hr} className="hour-col">
-                        <div className="hour-bar" style={{ height: px }}
-                          onMouseEnter={() => setHoverHourInfo(`时段 ${hh}:00 - ${hh}:59 · 累计 ${v.toFixed(2)}M tokens`)} />
+                      <div
+                        key={hr}
+                        className="hour-col"
+                        onMouseMove={(e) => {
+                          setHoverHourInfo(`时段 ${hh}:00 - ${hh}:59 · 累计 ${v.toFixed(2)}M tokens (${pct}%)`);
+                          showTip(e, `时段 ${hh}:00 - ${hh}:59`, `${v.toFixed(2)} M tokens`, `占全天开发用量 ${pct}%`);
+                        }}
+                      >
+                        <div className="hour-bar" style={{ height: px }} />
                         <div className="hour-lbl">{hr % 3 === 0 ? hh : ""}</div>
                       </div>
                     );
@@ -912,6 +955,14 @@ export default function App() {
           </>
         )}
       </main>
+
+      {tooltip && (
+        <div className="chart-tooltip" style={{ left: tooltip.x, top: tooltip.y }}>
+          <div className="chart-tooltip-title">{tooltip.title}</div>
+          <div className="chart-tooltip-val">{tooltip.value}</div>
+          {tooltip.sub && <div className="chart-tooltip-sub">{tooltip.sub}</div>}
+        </div>
+      )}
 
       {toast && <div className="toast">{toast}</div>}
     </div>
